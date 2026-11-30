@@ -3,15 +3,17 @@ import { Upload, Search, Download, Edit2 } from "lucide-react";
 import { Eyebrow, Badge, Button, Modal, Field, TextInput, Select, ResponsiveTable } from "../components/UIComponents";
 import DisposalPanel from "./DisposalPanel";
 import SearchableSelect from "../components/SearchableSelect";
+import BatchDoubleCheck from "../components/BatchDoubleCheck";
 
 export default function StockView(props) {
   const { 
     products, batches, saveBatches, suppliers, stockByProduct, 
-    invoices, deliveryNotes, notify, findName, colorConfig, uid, todayISO, daysUntil, 
+    invoices, deliveryNotes, pInvoices, notify, findName, colorConfig, uid, todayISO, daysUntil, 
     urgencyOf, fmtDate, fmtIDR, CATEGORIES, disposals, saveDisposals, COMPANY_PROFILE
   } = props;
 
   const [modalImport, setModalImport] = useState(false);
+  const [doubleCheck, setDoubleCheck] = useState(false);
   const [sourceType, setSourceType] = useState("opname_awal");
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [parsedData, setParsedData] = useState([]);
@@ -259,8 +261,15 @@ export default function StockView(props) {
           <Button onClick={() => setModalImport(true)} colorConfig={colorConfig}>
             <Upload size={15} /> Import Stock / Opname
           </Button>
+          <Button onClick={() => setDoubleCheck(true)} variant="ghost" colorConfig={colorConfig}>
+            <Search size={15} /> Cek Stok Dobel
+          </Button>
         </div>
       </div>
+      {doubleCheck && (
+        <BatchDoubleCheck onClose={() => setDoubleCheck(false)} batches={batches} pInvoices={pInvoices} products={products} suppliers={suppliers}
+          saveBatches={saveBatches} notify={notify} fmtDate={fmtDate} colorConfig={colorConfig} todayISO={todayISO} />
+      )}
 
       <DisposalPanel {...{ products, batches, saveBatches, disposals, saveDisposals, notify, uid, todayISO, fmtDate, fmtIDR, COMPANY_PROFILE }} colorConfig={colorConfig} />
 
