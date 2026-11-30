@@ -9,8 +9,10 @@ import { choosePaperAndPrint, QASignatureBlock, PrintArea, DocHeader, DocParties
 
 // Review APJ/PJT diulang kalau isi barang berubah (produk, qty, batch, ED).
 function itemsChanged(oldItems, newItems) {
-  const sig = (arr) => JSON.stringify((arr || []).map((it) => [it.productId, Number(it.qty) || 0, it.batchNo || "", it.expiryDate || ""]).sort());
-  return sig(oldItems) !== sig(newItems);
+  // No. batch / exp yang dulu kosong lalu dilengkapi waktu edit = bukan perubahan barang
+  const oldHasBatch = (oldItems || []).every((it) => it.batchNo && it.expiryDate);
+  const sig = (arr, withBatch) => JSON.stringify((arr || []).map((it) => (withBatch ? [it.productId, Number(it.qty) || 0, it.batchNo || "", it.expiryDate || ""] : [it.productId, Number(it.qty) || 0])).sort());
+  return sig(oldItems, oldHasBatch) !== sig(newItems, oldHasBatch);
 }
 import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, ResponsiveTable } from "../components/UIComponents";
 import { computeBill, normalizeDeductions, legacyDiscountFields, cleanDeductions, itemsSubtotal } from "../billing";
@@ -1174,12 +1176,25 @@ function FakturPembelianTab({ products, suppliers, pos, batches, pReceipts, pInv
   const oldInvEdit = editingId ? (pInvoices || []).find((x) => x.id === editingId) : null;
   const oldPairs = []; // { oldItem, batch } -> batch lama milik faktur ini
   if (oldInvEdit && oldInvEdit.isDirect) {
+    // Batch yang sudah jadi milik faktur pembelian LAIN nggak boleh dipakai
+    const ownedByOthers = new Set();
+    (pInvoices || []).forEach((pi) => { if (pi.id !== oldInvEdit.id) (pi.items || []).forEach((x) => { if (x.batchId) ownedByOthers.add(x.batchId); }); });
     const takenBatch = new Set();
+    const free = (x) => !takenBatch.has(x.id) && !ownedByOthers.has(x.id) && !x.poId;
+    const sameNo = (x, oi) => String(x.batchNo || "").trim().toLowerCase() === String(oi.batchNo || "").trim().toLowerCase();
+    const suppOk = (x) => !x.supplierId || x.supplierId === oldInvEdit.supplierId;
     (oldInvEdit.items || []).forEach((oi) => {
+      // 1) batch yang dicatat di item faktur
       let b = oi.batchId ? working.find((x) => x.id === oi.batchId) : null;
-      // Faktur lama tanpa batchId: cari batch pembelian langsung yang cocok
-      if (!b) b = working.find((x) => !takenBatch.has(x.id) && x.productId === oi.productId && (x.batchNo || "") === (oi.batchNo || "")
-        && x.sourceType === "pembelian" && !x.poId && x.supplierId === oldInvEdit.supplierId && x.receivedDate === oldInvEdit.date);
+      // 2) batch yang dibuat dari faktur ini (qaDocId)
+      if (!b) b = working.find((x) => free(x) && x.qaDocId === oldInvEdit.id && x.productId === oi.productId);
+      // 3) Faktur lama tanpa batchId: produk + no. batch sama, dari supplier ini (tanggal terima nggak harus sama)
+      if (!b && oi.batchNo) {
+        const cands = working.filter((x) => free(x) && x.productId === oi.productId && sameNo(x, oi) && suppOk(x));
+        b = cands.find((x) => x.receivedDate === oldInvEdit.date) || cands[0] || null;
+      }
+      // 4) Faktur lama tanpa no. batch: produk sama, diterima tanggal faktur, dari supplier ini
+      if (!b) b = working.find((x) => free(x) && x.productId === oi.productId && x.receivedDate === oldInvEdit.date && suppOk(x)) || null;
       if (b) takenBatch.add(b.id);
       oldPairs.push({ oldItem: oi, batch: b || null, used: false });
     });
@@ -1204,6 +1219,7 @@ function FakturPembelianTab({ products, suppliers, pos, batches, pReceipts, pInv
 
   // 3. Buat batch baru hasil perbaikan Exp Date/Qty
   const newBatches = [];
+  const unmatchedOld = [];
   const invItems = [];
 
   // Validasi dulu sebelum ada yang disimpan
@@ -1265,13 +1281,19 @@ function FakturPembelianTab({ products, suppliers, pos, batches, pReceipts, pInv
       return;
     }
 
+    // EDIT faktur lama yang batch-nya nggak ketemu: barangnya dulu SUDAH masuk stok (lewat faktur
+    // ini atau import stok), jadi jangan ditambah lagi penuh. Cuma kenaikan qty yang masuk stok.
+    // Dulu di sini qty penuh ditambah lagi -> stok dobel waktu faktur lama diedit.
+    const addQty = pr && !pr.batch ? Math.max(0, Number(it.qty) - (Number(pr.oldItem.qty) || 0)) : Number(it.qty);
+    if (pr && !pr.batch) unmatchedOld.push({ name: prodName(it.productId), batchNo: it.batchNo, added: addQty });
     const batchId = uid();
     newBatches.push({
       id: batchId,
       productId: it.productId,
       batchNo: it.batchNo,
       expiryDate: it.expiryDate,
-      qty: it.qty,
+      qty: addQty,
+      ...(pr && !pr.batch ? { editDeltaOnly: true } : {}), // batch pengganti dari edit, cuma berisi kenaikan qty
       costPrice: netUnitPrice,
       receivedDate: date,
       poId: null,
@@ -1312,7 +1334,11 @@ function FakturPembelianTab({ products, suppliers, pos, batches, pReceipts, pInv
 
   if (editingId) {
     await savePInvoices((pInvoices || []).map(inv => inv.id === editingId ? { ...inv, ...payload } : inv));
-    notify(`${noFakturDirect.trim()} berhasil diperbarui${needQuarantine ? " · batch karantina menunggu review APJ/PJT" : ""}`);
+    if (unmatchedOld.length) {
+      notify(`${noFakturDirect.trim()} diperbarui. Batch lama ${unmatchedOld.map((u) => u.name).join(", ")} nggak ketemu, jadi stok TIDAK ditambah lagi${unmatchedOld.some((u) => u.added > 0) ? " (cuma kenaikan qty)" : ""}. Cek di Stok & Batch kalau angkanya belum pas.`, "warn");
+    } else {
+      notify(`${noFakturDirect.trim()} berhasil diperbarui${needQuarantine ? " · batch karantina menunggu review APJ/PJT" : ""}`);
+    }
   } else {
     await savePInvoices([...(pInvoices || []), { id: invId, ...payload }]);
     notify(`${noFakturDirect.trim()} dibuat · batch masuk KARANTINA sampai disetujui APJ/PJT`);
