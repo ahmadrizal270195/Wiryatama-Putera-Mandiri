@@ -2068,6 +2068,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       COMPANY_PROFILE={companyProfile}
       invoices={invoices}
       deliveryNotes={deliveryNotes}
+      pInvoices={pInvoices}
     />
 
   ) : <AccessDenied />
