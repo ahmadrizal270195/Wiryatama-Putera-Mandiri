@@ -4,7 +4,7 @@ import { Plus, Search, CheckCircle2, XCircle, Clock, ShieldCheck, AlertTriangle,
 import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, ResponsiveTable } from "../components/UIComponents";
 import {
   QA_CLASSES, qaClassOf, reviewState, applyDecision, myOfficerFor, officerStatus, QABadge,
-  officerRoleLabel, decisionByText, onBehalfOfFor, printSigner, approvalVerified, signatureMode,
+  officerRoleLabel, decisionByText, onBehalfOfFor, printSigner, approvalVerified, signatureMode, QA_SCOPES, scopeCovers,
 } from "../qa";
 import { createSignature } from "../qaSignatures";
 import { PrintArea, DocHeader, DocParties, DocTable } from "../print";
@@ -207,7 +207,7 @@ function QueueTab(props) {
   const rows = docs.filter((r) => {
     const st = reviewState(r.doc);
     const rv = r.doc.qaReview;
-    if (filter === "mine" && !rv.required.some((cls) => mineClasses.includes(cls) && ((rv[cls]?.status || "pending") === "pending" || (rv[cls]?.status === "approved" && !approvalVerified(r.doc, cls))))) return false;
+    if (filter === "mine" && !rv.required.some((cls) => myOfficerFor(officers, userEmail, cls, r.kind) && ((rv[cls]?.status || "pending") === "pending" || (rv[cls]?.status === "approved" && !approvalVerified(r.doc, cls))))) return false;
     if (filter === "pending" && st !== "pending") return false;
     if (filter === "hold" && st !== "rejected") return false;
     if (q && !`${r.no} ${r.party} ${r.kindLabel}`.toLowerCase().includes(q.toLowerCase())) return false;
@@ -221,7 +221,7 @@ function QueueTab(props) {
   async function submitDecision__raw() {
     const { row, cls, status } = decide;
     if (status === "rejected" && !note.trim()) return notify("Alasan penolakan wajib diisi (untuk catatan audit)", "danger");
-    const officer = myOfficerFor(officers, userEmail, cls);
+    const officer = myOfficerFor(officers, userEmail, cls, row.kind);
     if (!officer) return notify(`Akun Anda bukan ${QA_CLASSES[cls].role} aktif untuk kategori ${QA_CLASSES[cls].label}`, "danger");
     setBusy(true);
     try {
@@ -272,7 +272,8 @@ function QueueTab(props) {
         <div className="mb-3 text-xs flex items-center gap-1.5" style={{ color: c.good }}>
           <ShieldCheck size={14} /> Anda login sebagai {mineClasses.map((cls) => {
             const o = myOfficerFor(officers, userEmail, cls);
-            return o?.delegate ? `Wakil ${QA_CLASSES[cls].role} ${QA_CLASSES[cls].label} (a.n. ${onBehalfOfFor(o, cls) || "penanggung jawab"})` : `${QA_CLASSES[cls].role} ${QA_CLASSES[cls].label}`;
+            const sc = o?.scope && o.scope !== "all" ? ` · ${QA_SCOPES[o.scope]?.label.toLowerCase()}` : "";
+            return (o?.delegate ? `Wakil ${QA_CLASSES[cls].role} ${QA_CLASSES[cls].label} (a.n. ${onBehalfOfFor(o, cls) || "penanggung jawab"})` : `${QA_CLASSES[cls].role} ${QA_CLASSES[cls].label}`) + sc;
           }).join(" & ")}.
         </div>
       )}
@@ -299,7 +300,7 @@ function QueueTab(props) {
         <div className="space-y-3">
           {rows.map((r) => (
             <ReviewCard key={r.kind + r.doc.id} r={r} products={products} c={c} fmtDate={fmtDate}
-              mineClasses={mineClasses} onDecide={(cls, status) => { setNote(""); setDecide({ row: r, cls, status }); }}
+              mineClasses={mineClasses.filter((cls) => myOfficerFor(officers, userEmail, cls, r.kind))} onDecide={(cls, status) => { setNote(""); setDecide({ row: r, cls, status }); }}
               onPrintReject={() => setPrintReject(r)} />
           ))}
         </div>
@@ -317,7 +318,7 @@ function QueueTab(props) {
         <Modal title={`${decide.status === "approved" ? "Setujui" : "Tolak"} ${decide.row.kindLabel} ${decide.row.no}`} onClose={() => setDecide(null)} colorConfig={c}>
           <p className="text-xs mb-3" style={{ color: c.inkSoft }}>
             {(() => {
-              const o = myOfficerFor(officers, userEmail, decide.cls);
+              const o = myOfficerFor(officers, userEmail, decide.cls, decide.row.kind);
               return o?.delegate
                 ? <>Keputusan sebagai <b>wakil</b>, atas nama <b>{onBehalfOfFor(o, decide.cls) || QA_CLASSES[decide.cls].roleLong}</b>, untuk item kategori {QA_CLASSES[decide.cls].label}. Akan tercatat "a.n." di riwayat audit.</>
                 : <>Keputusan sebagai <b>{QA_CLASSES[decide.cls].roleLong}</b> untuk item kategori {QA_CLASSES[decide.cls].label}. Nama, waktu, dan catatan akan tercatat untuk audit.</>;
@@ -457,7 +458,7 @@ function HistoryTab(props) {
   );
 }
 
-const EMPTY_FORM = { name: "", qaClass: "obat", email: "", str: "", sipa: "", validUntil: "", phone: "", active: true, note: "", delegate: false, onBehalfOf: "", onBehalfOfObat: "", onBehalfOfAlkes: "" };
+const EMPTY_FORM = { name: "", qaClass: "obat", scope: "all", email: "", str: "", sipa: "", validUntil: "", phone: "", active: true, note: "", delegate: false, onBehalfOf: "", onBehalfOfObat: "", onBehalfOfAlkes: "" };
 
 function MasterTab({ officers, saveOfficers, users, canManage, colorConfig: c, notify, uid, fmtDate }) {
   const [modal, setModal] = useState(null); // "new" | officer id
@@ -517,6 +518,7 @@ function MasterTab({ officers, saveOfficers, users, canManage, colorConfig: c, n
                 <td className="px-3 py-2.5 text-xs" style={{ color: c.ink }}>
                   {officerRoleLabel(o)}
                   {o.delegate && <div className="text-[10px]" style={{ color: c.warn }}>a.n. {o.qaClass === "both" ? `${o.onBehalfOfObat || "-"} & ${o.onBehalfOfAlkes || "-"}` : o.onBehalfOf || "-"}</div>}
+                  {o.scope && o.scope !== "all" && <div className="text-[10px] font-semibold" style={{ color: c.accent }}>{QA_SCOPES[o.scope]?.label}</div>}
                 </td>
                 <td className="px-3 py-2.5 text-xs tabular-nums" style={{ color: c.ink }}>
                   {o.email}
@@ -546,6 +548,12 @@ function MasterTab({ officers, saveOfficers, users, canManage, colorConfig: c, n
                 <option value="utama">Penanggung jawab utama</option>
                 <option value="wakil">Wakil / delegasi (approve atas nama penanggung jawab)</option>
               </Select>
+            </Field>
+            <Field label="Berlaku untuk" colorConfig={c}>
+              <Select value={form.scope || "all"} onChange={(e) => setForm({ ...form, scope: e.target.value })} colorConfig={c}>
+                {Object.entries(QA_SCOPES).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}
+              </Select>
+              <p className="text-[11px] mt-1" style={{ color: c.inkSoft }}>Pembelian = PO, BPB, faktur pembelian langsung. Penjualan = SO, faktur penjualan langsung.</p>
             </Field>
             <Field label={form.delegate ? "Mewakili" : "Jabatan"} colorConfig={c}>
               <Select value={form.qaClass} onChange={(e) => setForm({ ...form, qaClass: e.target.value })} colorConfig={c}>
