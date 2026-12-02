@@ -168,11 +168,22 @@ export function officerRoleLabel(o) {
   return o.delegate ? `Wakil ${base}` : base;
 }
 
+// Cakupan tugas petugas: semua transaksi, pembelian saja, atau penjualan saja.
+// Jenis dokumen: so & inv = penjualan, po & bpb & pinv = pembelian.
+export const QA_SCOPES = {
+  all: { label: "Semua transaksi", kinds: ["so", "inv", "po", "bpb", "pinv"] },
+  purchase: { label: "Pembelian saja", kinds: ["po", "bpb", "pinv"] },
+  sales: { label: "Penjualan saja", kinds: ["so", "inv"] },
+};
+export function officerScopeKinds(o) { return (QA_SCOPES[o?.scope] || QA_SCOPES.all).kinds; }
+export function scopeCovers(o, kind) { return !kind || officerScopeKinds(o).includes(kind); }
+
 // Penanggung jawab utama didahulukan; wakil dipakai kalau akun ini memang terdaftar sebagai wakil.
-export function myOfficerFor(officers, email, cls) {
+// kind (opsional) = jenis dokumen yang mau direview; petugas di luar cakupannya nggak dihitung.
+export function myOfficerFor(officers, email, cls, kind) {
   const e = String(email || "").toLowerCase();
   const mine = (officers || []).filter(
-    (o) => officerCovers(o, cls) && String(o.email || "").toLowerCase() === e && officerStatus(o) === "ok"
+    (o) => officerCovers(o, cls) && scopeCovers(o, kind) && String(o.email || "").toLowerCase() === e && officerStatus(o) === "ok"
   );
   return mine.find((o) => !o.delegate) || mine[0] || null;
 }
