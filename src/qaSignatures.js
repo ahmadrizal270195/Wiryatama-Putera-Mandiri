@@ -1,6 +1,6 @@
 import { doc, setDoc, getDoc, onSnapshot, collection, writeBatch } from "firebase/firestore";
 import { db } from "./firebase";
-import { addSignatureToCache } from "./qa";
+import { addSignatureToCache, officerScopeKinds } from "./qa";
 
 // =====================================================================
 //  TANDA TANGAN DIGITAL APJ / PJT
@@ -54,8 +54,9 @@ export function desiredRoles(officers, today = new Date().toISOString().slice(0,
     if (!email || o.active === false) continue;
     if (o.validUntil && o.validUntil < today) continue;
     const classes = o.qaClass === "both" ? ["obat", "alkes"] : o.qaClass ? [o.qaClass] : [];
-    const cur = map.get(email) || { classes: new Set(), noExpiry: false, maxUntil: "" };
+    const cur = map.get(email) || { classes: new Set(), kinds: new Set(), noExpiry: false, maxUntil: "" };
     classes.forEach((c) => cur.classes.add(c));
+    officerScopeKinds(o).forEach((k) => cur.kinds.add(k));
     // Masa berlaku: ambil yang paling lama di antara entri petugas dengan email yang sama
     if (!o.validUntil) cur.noExpiry = true;
     else if (o.validUntil > cur.maxUntil) cur.maxUntil = o.validUntil;
@@ -64,7 +65,7 @@ export function desiredRoles(officers, today = new Date().toISOString().slice(0,
   const out = {};
   for (const [email, v] of map) {
     if (!v.classes.size) continue;
-    out[email] = { classes: [...v.classes].sort(), validUntil: v.noExpiry || !v.maxUntil ? null : new Date(v.maxUntil + "T23:59:59+07:00") };
+    out[email] = { classes: [...v.classes].sort(), kinds: [...v.kinds].sort(), validUntil: v.noExpiry || !v.maxUntil ? null : new Date(v.maxUntil + "T23:59:59+07:00") };
   }
   return out;
 }
@@ -81,7 +82,7 @@ const sameRole = (a, b) => {
   if (!a || !b) return false;
   const va = a.validUntil?.toMillis ? a.validUntil.toMillis() : a.validUntil ? new Date(a.validUntil).getTime() : null;
   const vb = b.validUntil?.toMillis ? b.validUntil.toMillis() : b.validUntil ? new Date(b.validUntil).getTime() : null;
-  return JSON.stringify(a.classes || []) === JSON.stringify(b.classes || []) && va === vb;
+  return JSON.stringify(a.classes || []) === JSON.stringify(b.classes || []) && JSON.stringify(a.kinds || []) === JSON.stringify(b.kinds || []) && va === vb;
 };
 
 export async function syncRoles(officers, current) {
