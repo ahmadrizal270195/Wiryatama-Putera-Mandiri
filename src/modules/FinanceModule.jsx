@@ -5,7 +5,7 @@ import { isCleared, blockedReason } from "../qa";
 import { computeBill } from "../billing";
 import { invoiceSoIds, invoiceHasSO } from "../invoiceLinks";
 import { startOfMonthISO, startOfLastMonthISO, endOfLastMonthISO } from "../dateUtils";
-import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, cleanPotongan, isTaxCollector, potonganLabel, lainBase } from "../paymentDeductions";
+import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, cleanPotongan, isTaxCollector, potonganLabel, lainBase, belowCollectionThreshold } from "../paymentDeductions";
 import InstansiFixPanel from "./InstansiFixPanel";
 
 
@@ -676,6 +676,9 @@ export default function FinanceView(props) {
                       <div className="font-semibold" style={{ color: COLOR.ink }}>
                         Potongan dari pelanggan
                         {isTaxCollector(cust) && <span className="ml-2 font-normal" style={{ color: COLOR.warn }}>· {cust.name} pemungut pajak</span>}
+                        {isTaxCollector(cust) && inv && belowCollectionThreshold(inv).ppn && (
+                          <div className="font-normal mt-0.5" style={{ color: COLOR.good }}>Nilai tagihan ≤ Rp2 juta: PPN & PPh nggak dipungut, dibayar penuh.</div>
+                        )}
                       </div>
                       {inv && inv.taxType !== "none" && (
                         <button onClick={autoTax} className="text-xs font-semibold underline cursor-pointer" style={{ color: COLOR.accent }}>Hitung PPN + PPh 22 otomatis</button>
