@@ -13,6 +13,7 @@ import { computeBill, normalizeDeductions, legacyDiscountFields, cleanDeductions
 import { ItemsTable, DeductionsEditor, BillSummary, AddedBadge } from "../components/OrderEditor";
 import SearchableSelect from "../components/SearchableSelect";
 import DuplicateCheckModal from "../components/DuplicateCheck";
+import { usePaymentDialog } from "../components/PaymentDialog";
 const withRowIds = (list) => (list || []).map((d, i) => ({ ...d, id: d.id && d.id !== "legacy" ? d.id : `ded-${Date.now().toString(36)}-${i}` }));
 
 // Helper Input Diskon Dwi-Mode (% / Rp)
@@ -71,7 +72,7 @@ export default function SalesView({
   saveSOs, saveBatches, saveDeliveryNotes, saveInvoices, saveReturns, saveCustomers,
   allocateFEFO, findName, notify, stockByProduct, soTotal, invoiceTotal, soDPAmount, invoiceDPAmount,
   invoicePaidAmount, invoiceReturnedAmount, colorConfig, uid, todayISO, fmtDate, fmtIDR,
-  calcTax, COMPANY_PROFILE, CUSTOMER_TYPES
+  calcTax, COMPANY_PROFILE, CUSTOMER_TYPES, savePaymentsIn, canPay
 }) {
   const [subTab, setSubTab] = useState("so");
 
@@ -185,7 +186,7 @@ export default function SalesView({
         <SJTab {...{ products, customers, sos, batches, deliveryNotes, invoices, returns, saveBatches, saveDeliveryNotes, saveReturns, findName, notify, getSOStatus, shippedQty, soTotal, invoiceTotal, colorConfig, uid, todayISO, fmtDate, fmtIDR, COMPANY_PROFILE }} />
       )}
       {subTab === "faktur" && (
-        <FakturTab {...{ products, customers, sos, deliveryNotes, invoices, paymentsIn, returns, batches, saveBatches, saveInvoices, saveCustomers, findName, notify, getSOStatus, invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, stockByProduct, allocateFEFO, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE, CUSTOMER_TYPES }} />
+        <FakturTab {...{ savePaymentsIn, canPay, products, customers, sos, deliveryNotes, invoices, paymentsIn, returns, batches, saveBatches, saveInvoices, saveCustomers, findName, notify, getSOStatus, invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, stockByProduct, allocateFEFO, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE, CUSTOMER_TYPES }} />
       )}
       {subTab === "retur" && (
         <ReturTab {...{ products, customers, sos, invoices, returns, deliveryNotes, batches, saveBatches, saveReturns, findName, notify, invoiceTotal, invoiceReturnedAmount, colorConfig, uid, todayISO, fmtDate, fmtIDR, COMPANY_PROFILE }} />
@@ -1242,7 +1243,7 @@ function SJTab({ products, customers, sos, batches, deliveryNotes, invoices, ret
 }
 
 // --- SUB-KOMPONEN FAKTUR TAB ---
-function FakturTab({ products, customers, sos, deliveryNotes, invoices, paymentsIn, returns, batches, saveBatches, saveInvoices, saveCustomers, findName, notify, getSOStatus, invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, stockByProduct, allocateFEFO, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE, CUSTOMER_TYPES }) {
+function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryNotes, invoices, paymentsIn, returns, batches, saveBatches, saveInvoices, saveCustomers, findName, notify, getSOStatus, invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, stockByProduct, allocateFEFO, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE, CUSTOMER_TYPES }) {
   const [detailInv, setDetailInv] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [isEditingFromSO, setIsEditingFromSO] = useState(false);
@@ -1280,6 +1281,13 @@ function FakturTab({ products, customers, sos, deliveryNotes, invoices, payments
   const [dupOpen, setDupOpen] = useState(false);
   // Faktur yang riwayat pembayarannya lagi dibuka
   const [openHist, setOpenHist] = useState(() => new Set());
+  // Catat pembayaran langsung dari daftar faktur (form yang sama dengan menu Finance)
+  const invSisa = (inv) => Math.max(0, (invoiceTotal ? invoiceTotal(inv) : 0) - (invoiceReturnedAmount ? invoiceReturnedAmount(inv.id) : 0)
+    - (invoiceDPAmount ? invoiceDPAmount(inv) : 0) - (invoicePaidAmount ? invoicePaidAmount(inv.id) : 0));
+  const { openPay, dialog: payDialog } = usePaymentDialog({
+    invoices, pInvoices: [], sos, customers, paymentsIn, paymentsOut: [], savePaymentsIn, savePaymentsOut: null,
+    invoiceReturnedAmount, getInvoiceSisa: invSisa, getPInvoiceSisa: () => 0, notify, uid, todayISO, fmtIDR, colorConfig,
+  });
   const toggleHist = (id) => setOpenHist((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   function invoiceHistory(inv) {
     const soIds = invoiceSoIds(inv);
@@ -1719,6 +1727,7 @@ function FakturTab({ products, customers, sos, deliveryNotes, invoices, payments
         <Button onClick={() => setDupOpen(true)} variant="ghost" colorConfig={colorConfig}><Search size={15} /> Cek Faktur Dobel</Button>
         <Button onClick={openDirectModal} colorConfig={colorConfig}><Plus size={15} /> Buat Faktur Penjualan Langsung</Button>
       </div>
+      {payDialog}
       {dupOpen && (
         <DuplicateCheckModal
           onClose={() => setDupOpen(false)} invoices={invoices} sos={sos} customers={customers} products={products}
@@ -1894,7 +1903,13 @@ function FakturTab({ products, customers, sos, deliveryNotes, invoices, payments
                   <div className="flex items-center justify-end gap-2">
                     <button onClick={() => (isCleared(inv) ? setPrintInv(inv) : notify(blockedReason(inv, `Faktur ${inv.noFaktur}`), "danger"))} className="text-xs flex items-center gap-1 font-semibold cursor-pointer" style={{ color: isCleared(inv) ? colorConfig?.primary : colorConfig?.inkSoft }}><Printer size={13} /> Cetak</button>
                     <button onClick={() => setDetailInv(inv)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>Detail</button>
-                    <button onClick={() => toggleHist(inv.id)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>{histOpen ? "Tutup Riwayat" : "Riwayat"}</button>
+                    {/* Riwayat cuma kalau sudah ada pembayaran / DP; kalau masih ada sisa & berhak, tombol Bayar */}
+                    {((invoicePaidAmount ? invoicePaidAmount(inv.id) : 0) > 0 || (invoiceDPAmount ? invoiceDPAmount(inv) : 0) > 0) && (
+                      <button onClick={() => toggleHist(inv.id)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>{histOpen ? "Tutup Riwayat" : "Riwayat"}</button>
+                    )}
+                    {canPay && sisa > 0 && savePaymentsIn && (
+                      <button onClick={() => openPay("invoice", inv)} className="text-xs font-semibold cursor-pointer" style={{ color: colorConfig?.good }}>Bayar</button>
+                    )}
                     {canEditOrCancel && (
                       <>
                         <button onClick={() => openEditInvoice(inv)} className="text-xs font-semibold cursor-pointer" style={{ color: colorConfig?.accent }}>Edit</button>
