@@ -2117,6 +2117,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       pInvoiceSisa={pInvoiceSisa} stockByProduct={stockByProduct}
       colorConfig={APP_COLOR} uid={uid} todayISO={todayISO} fmtDate={fmtDate} fmtIDR={fmtIDR}
       calcTax={calcTax} COMPANY_PROFILE={companyProfile}
+      savePaymentsOut={persist.paymentsOut} canPay={isFinanceOrAdmin}
     />
   ) : <AccessDenied />
 )}
@@ -2134,6 +2135,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       invoicePaidAmount={invoicePaidAmount} invoiceReturnedAmount={invoiceReturnedAmount}
       colorConfig={APP_COLOR} uid={uid} todayISO={todayISO} fmtDate={fmtDate} fmtIDR={fmtIDR}
       calcTax={calcTax} COMPANY_PROFILE={companyProfile} CUSTOMER_TYPES={CUSTOMER_TYPES}
+      savePaymentsIn={persist.paymentsIn} canPay={isFinanceOrAdmin}
     />
 
   ) : <AccessDenied />
