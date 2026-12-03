@@ -2,7 +2,7 @@ import React, { useState, useMemo } from "react";
 import { withAtomic } from "../atomicScope";
 import PaymentHistory from "../components/PaymentHistory";
 import { potonganHistoryRows, potonganTotal, isTaxCollector } from "../paymentDeductions";
-import { Plus, Search, Printer, FileText, Trash2 } from "lucide-react";
+import { Plus, Search, Printer, FileText, Trash2, History, Wallet, Pencil, XCircle } from "lucide-react";
 import { newReview, isCleared, blockedReason, QABadge, reviewState, qaSignatureText, requiredClasses } from "../qa";
 import { invoiceSoIds, invoiceHasSO, mergeDeductions, newestFirst, createdRank, remainingSOItems, soIsSplit } from "../invoiceLinks";
 import { golonganCodeString, obatKerasBlockMessage } from "../docNumber";
@@ -1901,19 +1901,19 @@ function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryN
                 <td className="px-4 py-2.5"><Badge tone={sisa > 0 ? "warn" : "good"} colorConfig={colorConfig}>{sisa > 0 ? fmtIDR(sisa) : "Lunas"}</Badge>{sisa <= 0 && inv.paidDate && <div className="text-[10px] mt-0.5 tabular-nums" style={{ color: colorConfig?.inkSoft }}>{fmtDate(inv.paidDate)}</div>}</td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">
                   <div className="flex items-center justify-end gap-2">
-                    <button onClick={() => (isCleared(inv) ? setPrintInv(inv) : notify(blockedReason(inv, `Faktur ${inv.noFaktur}`), "danger"))} className="text-xs flex items-center gap-1 font-semibold cursor-pointer" style={{ color: isCleared(inv) ? colorConfig?.primary : colorConfig?.inkSoft }}><Printer size={13} /> Cetak</button>
+                    <button onClick={() => (isCleared(inv) ? setPrintInv(inv) : notify(blockedReason(inv, `Faktur ${inv.noFaktur}`), "danger"))} title={isCleared(inv) ? "Cetak faktur" : "Belum bisa dicetak (menunggu APJ/PJT)"} aria-label="Cetak faktur" className="p-1.5 rounded-md cursor-pointer hover:bg-black/5 flex items-center" style={{ color: isCleared(inv) ? colorConfig?.primary : colorConfig?.inkSoft }}><Printer size={16} /></button>
                     <button onClick={() => setDetailInv(inv)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>Detail</button>
                     {/* Riwayat cuma kalau sudah ada pembayaran / DP; kalau masih ada sisa & berhak, tombol Bayar */}
                     {((invoicePaidAmount ? invoicePaidAmount(inv.id) : 0) > 0 || (invoiceDPAmount ? invoiceDPAmount(inv) : 0) > 0) && (
-                      <button onClick={() => toggleHist(inv.id)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>{histOpen ? "Tutup Riwayat" : "Riwayat"}</button>
+                      <button onClick={() => toggleHist(inv.id)} title={histOpen ? "Tutup riwayat pembayaran" : "Riwayat pembayaran"} aria-label="Riwayat pembayaran" className="p-1.5 rounded-md cursor-pointer hover:bg-black/5 flex items-center" style={{ color: colorConfig?.accent, background: histOpen ? colorConfig?.primarySoft : undefined }}><History size={16} /></button>
                     )}
                     {canPay && sisa > 0 && savePaymentsIn && (
-                      <button onClick={() => openPay("invoice", inv)} className="text-xs font-semibold cursor-pointer" style={{ color: colorConfig?.good }}>Bayar</button>
+                      <button onClick={() => openPay("invoice", inv)} title="Catat pembayaran" aria-label="Catat pembayaran" className="p-1.5 rounded-md cursor-pointer hover:bg-black/5 flex items-center" style={{ color: colorConfig?.good }}><Wallet size={16} /></button>
                     )}
                     {canEditOrCancel && (
                       <>
-                        <button onClick={() => openEditInvoice(inv)} className="text-xs font-semibold cursor-pointer" style={{ color: colorConfig?.accent }}>Edit</button>
-                        <button onClick={() => cancelInvoice(inv)} className="text-xs cursor-pointer" style={{ color: colorConfig?.danger }}>Batalkan Faktur</button>
+                        <button onClick={() => openEditInvoice(inv)} title="Edit faktur" aria-label="Edit faktur" className="p-1.5 rounded-md cursor-pointer hover:bg-black/5 flex items-center" style={{ color: colorConfig?.accent }}><Pencil size={16} /></button>
+                        <button onClick={() => cancelInvoice(inv)} title="Batalkan faktur" aria-label="Batalkan faktur" className="p-1.5 rounded-md cursor-pointer hover:bg-black/5 flex items-center" style={{ color: colorConfig?.danger }}><XCircle size={16} /></button>
                       </>
                     )}
                   </div>
