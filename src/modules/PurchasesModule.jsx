@@ -2,7 +2,7 @@ import React, { useState, useMemo } from "react";
 import { withAtomic } from "../atomicScope";
 import PaymentHistory from "../components/PaymentHistory";
 import { usePaymentDialog } from "../components/PaymentDialog";
-import { Plus, Printer, FileText, Trash2, Search } from "lucide-react";
+import { Plus, Printer, FileText, Trash2, Search, History, Wallet, Pencil, XCircle } from "lucide-react";
 import { newReview, isCleared, blockedReason, QABadge, reviewState, requiredClasses } from "../qa";
 import { newestFirst, createdRank } from "../invoiceLinks";
 import { nextDocNumber, isNumberTaken, golonganOfItems, docCode, isAutoFormat, numberGolMismatch, mixedMessage, GOLONGAN_LABEL, splitOrderByGolongan, nextDocNumbersForGroups } from "../docNumber";
@@ -1542,15 +1542,15 @@ function FakturPembelianTab({ savePaymentsOut, canPay, products, suppliers, pos,
                     <button onClick={() => setDetailInv(inv)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>Detail</button>
                     {/* Riwayat cuma kalau sudah ada pembayaran; kalau masih ada sisa & berhak, tombol Bayar */}
                     {(pInvoicePaidAmount ? pInvoicePaidAmount(inv.id) : 0) > 0 && (
-                      <button onClick={() => toggleHist(inv.id)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>{histOpen ? "Tutup Riwayat" : "Riwayat"}</button>
+                      <button onClick={() => toggleHist(inv.id)} title={histOpen ? "Tutup riwayat pembayaran" : "Riwayat pembayaran"} aria-label="Riwayat pembayaran" className="p-1.5 rounded-md cursor-pointer hover:bg-black/5 flex items-center" style={{ color: colorConfig?.accent, background: histOpen ? colorConfig?.primarySoft : undefined }}><History size={16} /></button>
                     )}
                     {canPay && sisa > 0 && savePaymentsOut && (
-                      <button onClick={() => openPay("pInvoice", inv)} className="text-xs font-semibold cursor-pointer" style={{ color: colorConfig?.good }}>Bayar</button>
+                      <button onClick={() => openPay("pInvoice", inv)} title="Bayar ke supplier" aria-label="Bayar ke supplier" className="p-1.5 rounded-md cursor-pointer hover:bg-black/5 flex items-center" style={{ color: colorConfig?.good }}><Wallet size={16} /></button>
                     )}
                     {canEditOrCancel && (
                       <>
-                        {inv.isDirect && <button onClick={() => openEditDirect(inv)} className="text-xs font-semibold cursor-pointer" style={{ color: colorConfig?.accent }}>Edit</button>}
-                        <button onClick={() => cancelInvoice(inv)} className="text-xs cursor-pointer" style={{ color: colorConfig?.danger }}>Batalkan Faktur</button>
+                        {inv.isDirect && <button onClick={() => openEditDirect(inv)} title="Edit faktur" aria-label="Edit faktur" className="p-1.5 rounded-md cursor-pointer hover:bg-black/5 flex items-center" style={{ color: colorConfig?.accent }}><Pencil size={16} /></button>}
+                        <button onClick={() => cancelInvoice(inv)} title="Batalkan faktur" aria-label="Batalkan faktur" className="p-1.5 rounded-md cursor-pointer hover:bg-black/5 flex items-center" style={{ color: colorConfig?.danger }}><XCircle size={16} /></button>
                       </>
                     )}
                   </div>
