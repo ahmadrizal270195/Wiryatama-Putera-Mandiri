@@ -3,7 +3,7 @@ import { Printer, Download } from "lucide-react";
 import { Card, Button, Field, TextInput, Select } from "../components/UIComponents";
 import SearchableSelect from "../components/SearchableSelect";
 import { computeBill } from "../billing";
-import { potonganOf } from "../paymentDeductions";
+import { potonganOf, belowCollectionThreshold } from "../paymentDeductions";
 
 // =====================================================================
 //  REKAP PPN KELUARAN
@@ -44,7 +44,9 @@ export default function PPNReport({ start, end, invoices, sos, customers, paymen
       if (!(bill.ppn > 0)) continue;
       const custId = inv.customerId || (sos || []).find((x) => x.id === inv.soId)?.customerId;
       const cust = (customers || []).find((c) => c.id === custId);
-      const kind = cust?.taxCollector === "pemerintah" ? "pemerintah" : cust?.taxCollector ? "bumn" : "self";
+      // Transaksi ke pemungut yang nilainya <= Rp2 juta nggak dipungut -> PPN disetor sendiri
+      const smallPungut = !!cust?.taxCollector && belowCollectionThreshold(inv).ppn;
+      const kind = smallPungut ? "self" : cust?.taxCollector === "pemerintah" ? "pemerintah" : cust?.taxCollector ? "bumn" : "self";
       // Retur (nilai item qty x harga) dibandingkan nilai faktur sebelum PPN/fee -> porsi DPP & PPN yang batal
       const base = Math.max(0, bill.raw - bill.diskon);
       const ret = invoiceReturnedAmount ? invoiceReturnedAmount(inv.id) : 0;
@@ -53,7 +55,7 @@ export default function PPNReport({ start, end, invoices, sos, customers, paymen
       const ppn = bill.ppn * (1 - retRatio);
       const ppnCut = (paymentsIn || []).filter((p) => p.invoiceId === inv.id).reduce((s, p) => s + potonganOf(p, "ppn"), 0);
       out.push({
-        id: inv.id, date: inv.date, no: inv.noFaktur, custId, cust: cust?.name || "-", npwp: cust?.npwp || "",
+        id: inv.id, date: inv.date, no: inv.noFaktur, custId, cust: (cust?.name || "-") + (smallPungut ? " (≤ Rp2 jt, tidak dipungut)" : ""), npwp: cust?.npwp || "",
         kind, dppGross: bill.dpp, ppnGross: bill.ppn, retDpp: bill.dpp - dpp, retPpn: bill.ppn - ppn, dpp, ppn, ppnCut,
         cutStatus: kind === "self" ? "" : ppnCut <= 0.5 ? "belum dibayar / belum dicatat" : Math.abs(ppnCut - ppn) <= Math.max(1000, ppn * 0.01) ? "cocok" : "selisih",
       });
