@@ -47,13 +47,23 @@ export function potonganOf(p, kind) {
 
 // Usulan potongan pajak untuk faktur ke pemungut: PPN faktur + PPh 22 (1,5% DPP).
 // Kalau faktur pecahan / ada retur, DPP & PPN dihitung proporsional terhadap nilai tagihan.
+// Transaksi kecil ke pemungut nggak dipungut: dibayar penuh, PPN & PPh disetor sendiri.
+//  - PPN nggak dipungut kalau nilai tagihan (termasuk PPN) paling banyak Rp2 juta
+//  - PPh 22 nggak dipotong kalau DPP (tanpa PPN) paling banyak Rp2 juta
+export const BATAS_PUNGUT = 2000000;
+export function belowCollectionThreshold(inv) {
+  const bill = computeBill(inv, { includeOngkir: false });
+  return { ppn: num(bill.afterTax) <= BATAS_PUNGUT, pph22: num(bill.dpp) <= BATAS_PUNGUT };
+}
+
 export function suggestTaxPotongan(inv, { returned = 0 } = {}) {
   const bill = computeBill(inv);
   const total = num(bill.total);
   const ratio = total > 0 ? Math.max(0, total - num(returned)) / total : 1;
-  const ppn = inv?.taxType && inv.taxType !== "none" ? round(num(bill.ppn) * ratio) : 0;
-  const pph22 = round(num(bill.dpp) * ratio * PPH22_RATE);
-  return { ppn, pph22 };
+  const small = belowCollectionThreshold(inv);
+  const ppn = inv?.taxType && inv.taxType !== "none" && !small.ppn ? round(num(bill.ppn) * ratio) : 0;
+  const pph22 = small.pph22 ? 0 : round(num(bill.dpp) * ratio * PPH22_RATE);
+  return { ppn, pph22, small };
 }
 
 export function cleanPotongan(list) {
