@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { withAtomic } from "../atomicScope";
 import PaymentHistory from "../components/PaymentHistory";
+import { usePaymentDialog } from "../components/PaymentDialog";
 import { Plus, Printer, FileText, Trash2, Search } from "lucide-react";
 import { newReview, isCleared, blockedReason, QABadge, reviewState, requiredClasses } from "../qa";
 import { newestFirst, createdRank } from "../invoiceLinks";
@@ -75,7 +76,7 @@ export default function PurchasesView({
   products, suppliers, pos, batches, pReceipts, pInvoices, pReturns, paymentsOut,
   savePOs, saveBatches, savePReceipts, savePInvoices, savePReturns, findName, notify,
   poTotal, pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, stockByProduct, saveSuppliers,
-  colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE
+  colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE, savePaymentsOut, canPay
 }) {
   const [subTab, setSubTab] = useState("po");
 
@@ -168,7 +169,7 @@ export default function PurchasesView({
         <BPBTab {...{ products, suppliers, pos, batches, pReceipts, pInvoices, saveBatches, savePOs, savePReceipts, findName, notify, getPOStatus, receivedQty, colorConfig, uid, todayISO, fmtDate, fmtIDR, COMPANY_PROFILE }} />
       )}
       {subTab === "faktur" && (
-        <FakturPembelianTab {...{ products, suppliers, pos, batches, pReceipts, pInvoices, paymentsOut, pReturns, saveBatches, savePInvoices, saveSuppliers, findName, notify, getPOStatus, pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax }} />
+        <FakturPembelianTab {...{ savePaymentsOut, canPay, products, suppliers, pos, batches, pReceipts, pInvoices, paymentsOut, pReturns, saveBatches, savePInvoices, saveSuppliers, findName, notify, getPOStatus, pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax }} />
       )}
       {subTab === "retur" && (
         <ReturPembelianTab {...{ products, suppliers, pos, pInvoices, pReturns, pReceipts, batches, saveBatches, savePReturns, findName, notify, pInvoiceTotal, pInvoiceReturnedAmount, colorConfig, uid, todayISO, fmtDate, fmtIDR, COMPANY_PROFILE }} />
@@ -949,7 +950,7 @@ function BPBTab({ products, suppliers, pos, batches, pReceipts, pInvoices, saveB
 }
 
 // --- SUB-KOMPONEN FAKTUR PEMBELIAN TAB ---
-function FakturPembelianTab({ products, suppliers, pos, batches, pReceipts, pInvoices, paymentsOut, pReturns, saveBatches, savePInvoices, saveSuppliers, findName, notify, getPOStatus, pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax }) {
+function FakturPembelianTab({ savePaymentsOut, canPay, products, suppliers, pos, batches, pReceipts, pInvoices, paymentsOut, pReturns, saveBatches, savePInvoices, saveSuppliers, findName, notify, getPOStatus, pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax }) {
   const [detailInv, setDetailInv] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [modalDirect, setModalDirect] = useState(false);
@@ -1021,6 +1022,13 @@ function FakturPembelianTab({ products, suppliers, pos, batches, pReceipts, pInv
     // Pakai rumus tagihan bersama (diskon nota, fee, ongkir) supaya sama dengan form & cetakan.
     return computeBill(inv).total;
   };
+
+  // Catat pembayaran ke supplier langsung dari daftar faktur (form yang sama dengan menu Finance)
+  const pSisa = (inv) => Math.max(0, getPInvoiceTotal(inv) - (pInvoicePaidAmount ? pInvoicePaidAmount(inv.id) : 0) - (pInvoiceReturnedAmount ? pInvoiceReturnedAmount(inv.id) : 0));
+  const { openPay, dialog: payDialog } = usePaymentDialog({
+    invoices: [], pInvoices, sos: [], customers: [], paymentsIn: [], paymentsOut, savePaymentsIn: null, savePaymentsOut,
+    invoiceReturnedAmount: null, getInvoiceSisa: () => 0, getPInvoiceSisa: pSisa, notify, uid, todayISO, fmtIDR, colorConfig,
+  });
 
   // LOGIKA PEMROSESAN FILTER & SORTING
   const processedPInvoices = useMemo(() => {
@@ -1532,7 +1540,13 @@ function FakturPembelianTab({ products, suppliers, pos, batches, pReceipts, pInv
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">
                   <div className="flex items-center justify-end gap-2">
                     <button onClick={() => setDetailInv(inv)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>Detail</button>
-                    <button onClick={() => toggleHist(inv.id)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>{histOpen ? "Tutup Riwayat" : "Riwayat"}</button>
+                    {/* Riwayat cuma kalau sudah ada pembayaran; kalau masih ada sisa & berhak, tombol Bayar */}
+                    {(pInvoicePaidAmount ? pInvoicePaidAmount(inv.id) : 0) > 0 && (
+                      <button onClick={() => toggleHist(inv.id)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>{histOpen ? "Tutup Riwayat" : "Riwayat"}</button>
+                    )}
+                    {canPay && sisa > 0 && savePaymentsOut && (
+                      <button onClick={() => openPay("pInvoice", inv)} className="text-xs font-semibold cursor-pointer" style={{ color: colorConfig?.good }}>Bayar</button>
+                    )}
                     {canEditOrCancel && (
                       <>
                         {inv.isDirect && <button onClick={() => openEditDirect(inv)} className="text-xs font-semibold cursor-pointer" style={{ color: colorConfig?.accent }}>Edit</button>}
@@ -1559,6 +1573,7 @@ function FakturPembelianTab({ products, suppliers, pos, batches, pReceipts, pInv
         </tbody>
       </ResponsiveTable>
 
+      {payDialog}
       {modalDirect && (
         <Modal title={editingId ? `Edit Faktur Pembelian — ${noFakturDirect}` : "Buat Faktur Pembelian Langsung (Tanpa PO)"} onClose={() => { setModalDirect(false); setEditingId(null); }} wide xwide colorConfig={colorConfig}>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
