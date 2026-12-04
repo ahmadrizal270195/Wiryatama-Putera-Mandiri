@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import {
   loadKey, saveKey, deleteKey, subscribeKey,
-  loadList, subscribeList, saveList, writeWholeList, deleteList,
+  loadList, loadListStrict, subscribeList, saveList, writeWholeList, deleteList,
   getStorageMode, watchSchema, migrateToV2,
 } from "./storage";
 import {
@@ -1219,13 +1219,27 @@ function PharmaERP({ userEmail, onLogout }) {
       if (!settings.autoBackupEnabled) return;
       if (settings.lastAutoBackupAt === todayISO()) return; // sudah backup hari ini
 
+      // Cuma Super Admin yang jalanin cadangan. Staf lain nggak punya izin baca semua data
+      // (mis. pembayaran keluar / biaya) dan nggak bisa simpan Pengaturan -- kalau dia yang
+      // pertama buka aplikasi, cadangannya bisa kosong sebagian.
+      const meEmail = (userEmail || "").toLowerCase();
+      let amAdmin = ADMIN_FINANCE_EMAILS.includes(meEmail);
+      if (!amAdmin) {
+        const us = await loadList(KEYS.users);
+        amAdmin = (us || []).some((u) => (u.email || "").toLowerCase() === meEmail && u.role === "admin");
+      }
+      if (!amAdmin) return;
+
       // Disimpan PER JENIS DATA (satu dokumen per key), bukan digabung jadi satu dokumen.
       // Firestore membatasi 1 MB per dokumen -- kalau digabung, backup bakal gagal duluan
       // begitu total data membesar.
+      // Baca semua dulu (versi ketat). Kalau ada satu yang gagal dibaca, batalkan --
+      // lebih baik nggak ada cadangan hari ini daripada cadangan yang isinya bolong.
+      const snapshot = {};
+      for (const k of AUTO_BACKUP_KEYS) snapshot[k] = await loadListStrict(k);
       let allOk = true;
       for (const k of AUTO_BACKUP_KEYS) {
-        const val = await loadList(k);
-        const ok = await writeWholeList(autoBackupDocKey(todayISO(), k), val);
+        const ok = await writeWholeList(autoBackupDocKey(todayISO(), k), snapshot[k]);
         if (!ok) allOk = false;
       }
       if (!allOk) throw new Error("Sebagian cadangan otomatis gagal disimpan");
@@ -3784,9 +3798,22 @@ function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, 
     try {
       const data = await loadAutoBackup(dateKey, AUTO_BACKUP_RESTORE_KEYS);
       if (!data) return notify("Cadangan tidak ditemukan atau rusak", "danger");
-      for (const [key, val] of Object.entries(data)) await writeWholeList(key, val);
+      // Pengaman: jenis data yang di cadangan KOSONG tapi sekarang ada isinya, dilewati
+      // (biasanya tanda cadangan itu dibuat tanpa izin baca), biar data sekarang nggak kehapus.
+      const skipped = [];
+      const toWrite = [];
+      for (const [key, val] of Object.entries(data)) {
+        const n = Array.isArray(val) ? val.length : (val ? 1 : 0);
+        if (n === 0) {
+          const cur = await loadList(key);
+          if (Array.isArray(cur) && cur.length > 0) { skipped.push(key); continue; }
+        }
+        toWrite.push([key, val]);
+      }
+      if (skipped.length && !confirm(`Cadangan ${dateKey} kosong untuk: ${skipped.join(", ")}.\nData itu TIDAK akan ditimpa (tetap pakai data sekarang). Lanjut restore sisanya?`)) return;
+      for (const [key, val] of toWrite) await writeWholeList(key, val);
       if (refreshAll) await refreshAll();
-      notify(`Berhasil restore dari cadangan otomatis tanggal ${dateKey}`);
+      notify(`Berhasil restore dari cadangan otomatis tanggal ${dateKey}${skipped.length ? ` (${skipped.length} jenis data dilewati karena kosong)` : ""}`);
     } catch (e) {
       console.error(e);
       notify("Gagal restore dari cadangan otomatis", "danger");
@@ -4320,6 +4347,28 @@ function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, 
                 />
               </div>
 
+              {/* Pulihkan dari cadangan otomatis (Super Admin) */}
+              {autoBackupInfo.backupDates && autoBackupInfo.backupDates.length > 0 && (
+                <div className="rounded-xl px-4 py-3.5" style={{ background: PC.bg, border: `1px solid ${PC.border}` }}>
+                  <div className="text-sm font-semibold" style={{ color: PC.ink }}>Pulihkan dari Cadangan</div>
+                  <div className="text-xs mb-2.5" style={{ color: PC.inkSoft }}>
+                    Pilih tanggal. Semua data ERP akan diganti dengan isi cadangan tanggal itu. Pakai hanya kalau data rusak/terhapus.
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {[...autoBackupInfo.backupDates].reverse().map((d) => (
+                      <button
+                        key={d}
+                        onClick={() => restoreFromAutoBackup(d)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium"
+                        style={{ background: PC.surface || "transparent", color: PC.ink, border: `1px solid ${PC.border}` }}
+                      >
+                        {fmtDate ? fmtDate(d) : d}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Format penyimpanan data */}
               <div className="flex items-center justify-between gap-4 rounded-xl px-4 py-3.5" style={{ background: PC.bg, border: `1px solid ${storageMode === "v2" ? PC.border : PC.warn}` }}>
                 <div className="flex items-center gap-3 min-w-0">
@@ -4379,18 +4428,6 @@ function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, 
               </button>
             </div>
 
-            {autoBackupInfo.backupDates && autoBackupInfo.backupDates.length > 0 && (
-              <div className="mt-4 pt-4 border-t border-gray-100">
-                <div className="text-xs font-semibold text-gray-500 mb-2 uppercase">Cadangan otomatis tersedia</div>
-                <div className="flex flex-wrap gap-2">
-                  {[...autoBackupInfo.backupDates].reverse().map((d) => (
-                    <Button key={d} variant="secondary" onClick={() => restoreFromAutoBackup(d)}>
-                      Restore {fmtDate ? fmtDate(d) : d}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
           </Card>
 
           <Card className="!p-6">
