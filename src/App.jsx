@@ -31,6 +31,10 @@ import FinanceView from "./modules/FinanceModule";
 import QAView from "./modules/QAModule";
 import PelunasanReport from "./modules/PelunasanReport";
 import PPNReport from "./modules/PPNReport";
+import StockValueReport from "./modules/StockValueReport";
+
+// Sub-tab Laporan yang diminta dibuka langsung (mis. klik kartu Nilai Stok di dashboard)
+let PENDING_REPORT_SUBTAB = null;
 import { settledAmount, potonganOf, potonganLabel } from "./paymentDeductions";
 import { myClasses, setOfficersCache, setSignaturesCache, signatureMode, isCleared } from "./qa";
 import { subscribeSignatures, subscribeRoles, syncRoles, backfillLegacySignatures, watchBackfill } from "./qaSignatures";
@@ -2039,7 +2043,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
         {/* DASHBOARD */}
         {tab === "dashboard" && (
           currentUserAccess.includes("dashboard") ? (
-            <Dashboard {...{ products, batches, pos, sos, suppliers, customers, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin }} />
+            <Dashboard {...{ products, batches, pos, sos, suppliers, customers, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue: () => { PENDING_REPORT_SUBTAB = "nilai_stok"; setTab("reports"); } }} />
           ) : <AccessDenied />
         )}
         {/* PRODUK */}
@@ -2250,7 +2254,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
 }
 
 // ---------- DASHBOARD ----------
-function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, suppliers, customers, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin }) {
+function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, suppliers, customers, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue }) {
   const recentPOs = [...(pos || [])].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
   const recentSOs = [...(sos || [])].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
 
@@ -2264,10 +2268,19 @@ function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, e
   <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Total SKU</div>
   <div className="text-2xl tabular-nums font-semibold" style={{ color: APP_COLOR.good }}>{(products || []).length}</div>
 </Card>
+{isFinanceOrAdmin && onOpenStockValue ? (
+  <button type="button" onClick={onOpenStockValue} className="text-left cursor-pointer" title="Lihat rincian nilai stok">
+    <Card>
+      <div className="text-xs mb-1 flex items-center justify-between gap-2" style={{ color: APP_COLOR.inkSoft }}>Nilai Stok <span style={{ color: APP_COLOR.primary }}>Rincian &rsaquo;</span></div>
+      <div className="text-lg sm:text-2xl tabular-nums font-semibold break-words" style={{ color: APP_COLOR.good }}>{fmtIDR(totalStockValue)}</div>
+    </Card>
+  </button>
+) : (
 <Card>
   <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Nilai Stok</div>
   <div className="text-lg sm:text-2xl tabular-nums font-semibold break-words" style={{ color: APP_COLOR.good }}>{fmtIDR(totalStockValue)}</div>
 </Card>
+)}
         <Card style={{ borderColor: lowStock.length ? APP_COLOR.warn : APP_COLOR.border }}>
           <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Stok Menipis</div>
           <div className="text-2xl tabular-nums font-semibold" style={{ color: lowStock.length ? APP_COLOR.warn : APP_COLOR.ink }}>{lowStock.length}</div>
@@ -2989,7 +3002,12 @@ function PurchaseReportTab({ start, end, purchaseTotal, allPurchaseDocs, product
 function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvoices, pReceipts, returns, pReturns, paymentsIn, paymentsOut, invoiceDPAmount, invoiceReturnedAmount, pInvoiceReturnedAmount, expenses, batches, deliveryNotes, findName, pInvoiceTotal, invoiceTotal, invoiceNetSalesDPP, currentUserEmail, canSeePnL, company }) {
   const isSuperAdminOrFinance = !!canSeePnL || ADMIN_FINANCE_EMAILS.includes((currentUserEmail || "").toLowerCase());
 
-  const [subTab, setSubTab] = useState(isSuperAdminOrFinance ? "pnl" : "sales");
+  const [subTab, setSubTab] = useState(() => {
+    const want = PENDING_REPORT_SUBTAB;
+    PENDING_REPORT_SUBTAB = null;
+    if (want && (want !== "nilai_stok" || isSuperAdminOrFinance)) return want;
+    return isSuperAdminOrFinance ? "pnl" : "sales";
+  });
   const [start, setStart] = useState(() => startOfMonthISO());
   const [end, setEnd] = useState(todayISO());
 
@@ -3237,6 +3255,7 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
     { id: "purchases", label: "Pembelian" },
     { id: "ar_aging", label: "Umur Piutang" },
     { id: "pelunasan", label: "Pelunasan" },
+    ...(isSuperAdminOrFinance ? [{ id: "nilai_stok", label: "Nilai Stok" }] : []),
     ...(isSuperAdminOrFinance ? [{ id: "ppn", label: "PPN Keluaran" }] : []),
     ...(isSuperAdminOrFinance ? [{ id: "pnl", label: "Laba Rugi (P&L)" }] : []),
   ];
@@ -3528,6 +3547,14 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
           products={products} COLOR={APP_COLOR} fmtDate={fmtDate} fmtIDR={fmtIDR}
           profitById={profitById} showHpp={isSuperAdminOrFinance} pnlData={pnlData}
           companyName={(company || COMPANY_PROFILE)?.name}
+        />
+      )}
+
+      {/* TAB: NILAI STOK (posisi saat ini, per produk / kategori / batch) */}
+      {subTab === "nilai_stok" && isSuperAdminOrFinance && (
+        <StockValueReport
+          products={products} batches={batches} suppliers={suppliers} findName={findName}
+          fmtDate={fmtDate} fmtIDR={fmtIDR} COLOR={APP_COLOR}
         />
       )}
 
