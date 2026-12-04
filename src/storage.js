@@ -455,6 +455,16 @@ export async function loadList(key) {
   }
 }
 
+// Versi ketat: kalau gagal baca (izin ditolak / jaringan), lempar error -- JANGAN diam-diam jadi [].
+// Dipakai cadangan otomatis supaya nggak pernah nyimpen cadangan kosong.
+export async function loadListStrict(key) {
+  if (MODE !== "v2") {
+    const snap = await getDoc(doc(db, LEGACY, key));
+    return snap.exists() ? JSON.parse(snap.data().value) : [];
+  }
+  return loadListV2(key);
+}
+
 export function subscribeList(key, onData, onError) {
   if (MODE !== "v2") return subscribeKey(key, onData, onError);
   return subscribeListV2(key, onData, onError);
