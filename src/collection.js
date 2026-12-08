@@ -1,16 +1,17 @@
 // =====================================================================
 //  DAFTAR TAGIHAN UNTUK SALES
 //  Jatuh tempo = tanggal faktur + 1 bulan kalender.
-//  Kategori: "pribadi" = tipe pelanggan Individu/Dokter Pribadi (dan bukan pemungut pajak),
-//  selain itu "instansi" (Apotek, Rumah Sakit, Klinik, Distributor, instansi pemerintah/BUMN).
+//  Kategori ikut kolom "Pemungut Pajak" di master pelanggan:
+//    "instansi" = pemungut (instansi pemerintah / BUMN), "pribadi" = bukan pemungut.
 // =====================================================================
+import { isTaxCollector } from "./paymentDeductions";
+
 export const TERM_MONTHS = 1;
-export const PERSONAL_TYPE = "Individu/Dokter Pribadi";
 
 export const CATEGORIES = [
-  { id: "instansi", label: "Instansi" },
-  { id: "pribadi", label: "Pribadi" },
-  { id: "unknown", label: "Belum Ada Kategori" },
+  { id: "instansi", label: "Instansi (Pemungut)" },
+  { id: "pribadi", label: "Pribadi (Bukan Pemungut)" },
+  { id: "unknown", label: "Pelanggan Tidak Ditemukan" },
 ];
 
 // 'YYYY-MM-DD' + n bulan. Tanggal 31 Jan + 1 bulan = akhir Februari (bukan lompat ke Maret).
@@ -30,9 +31,8 @@ export function daysLate(due, today) {
 }
 
 export function categoryOf(customer) {
-  if (customer?.taxCollector) return "instansi";
-  if (!customer?.type) return "unknown";
-  return customer.type === PERSONAL_TYPE ? "pribadi" : "instansi";
+  if (!customer) return "unknown";
+  return isTaxCollector(customer) ? "instansi" : "pribadi";
 }
 
 // Faktur belum lunas dengan jatuh tempo <= dueUntil (kosong = semua), dikelompokkan

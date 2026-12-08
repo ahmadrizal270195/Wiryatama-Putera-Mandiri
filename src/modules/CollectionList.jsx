@@ -23,8 +23,8 @@ export default function CollectionList({ invoices, sos, customers, sisaOf, today
           <Field label="Kategori" colorConfig={COLOR}>
             <Select value={category} onChange={(e) => setCategory(e.target.value)} colorConfig={COLOR}>
               <option value="all">Semua (dipisah per kategori)</option>
-              <option value="instansi">Instansi</option>
-              <option value="pribadi">Pribadi</option>
+              <option value="instansi">Instansi (Pemungut)</option>
+              <option value="pribadi">Pribadi (Bukan Pemungut)</option>
             </Select>
           </Field>
           <Field label="Nama sales (opsional)" colorConfig={COLOR}>
