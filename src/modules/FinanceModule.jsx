@@ -7,6 +7,7 @@ import { invoiceSoIds, invoiceHasSO } from "../invoiceLinks";
 import { startOfMonthISO, startOfLastMonthISO, endOfLastMonthISO } from "../dateUtils";
 import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, cleanPotongan, isTaxCollector, potonganLabel, lainBase, belowCollectionThreshold } from "../paymentDeductions";
 import InstansiFixPanel from "./InstansiFixPanel";
+import CollectionList from "./CollectionList";
 import { usePaymentDialog, PAYMENT_METHODS } from "../components/PaymentDialog";
 
 
@@ -215,6 +216,7 @@ export default function FinanceView(props) {
 
   const SUBNAV = [
     { id: "ar", label: `Piutang (${invoiceARList.length})` },
+    { id: "tagihan", label: "Daftar Tagihan" },
     { id: "ap", label: `Hutang (${pInvoiceAPList.length})` },
     { id: "history", label: `Riwayat Pembayaran (${filteredPaymentsIn.length + filteredPaymentsOut.length})` },
     { id: "expenses", label: `Biaya Operasional (${filteredExpenses.length})` },
@@ -463,6 +465,14 @@ export default function FinanceView(props) {
       )}
 
       {/* SUBTAB 4: BIAYA OPERASIONAL (DENGAN FILTER TANGGAL) */}
+      {/* DAFTAR TAGIHAN UNTUK SALES */}
+      {subTab === "tagihan" && (
+        <CollectionList
+          invoices={invoices} sos={sos} customers={customers} sisaOf={getInvoiceSisa}
+          today={todayISO()} fmtIDR={fmtIDR} fmtDate={fmtDate} COLOR={COLOR}
+        />
+      )}
+
       {/* KOREKSI TRANSAKSI INSTANSI LAMA (PPN dipungut & PPh 22) */}
       {subTab === "instansi" && (
         <InstansiFixPanel
