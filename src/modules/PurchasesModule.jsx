@@ -16,7 +16,7 @@ function itemsChanged(oldItems, newItems) {
   return sig(oldItems, oldHasBatch) !== sig(newItems, oldHasBatch);
 }
 import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, ResponsiveTable } from "../components/UIComponents";
-import { computeBill, normalizeDeductions, legacyDiscountFields, cleanDeductions, itemsSubtotal } from "../billing";
+import { computeBill, normalizeDeductions, legacyDiscountFields, cleanDeductions, itemsSubtotal, sisaTagihan } from "../billing";
 import { ItemsTable, DeductionsEditor, BillSummary, AddedBadge } from "../components/OrderEditor";
 import SearchableSelect from "../components/SearchableSelect";
 const withRowIds = (list) => (list || []).map((d, i) => ({ ...d, id: d.id && d.id !== "legacy" ? d.id : `ded-${Date.now().toString(36)}-${i}` }));
@@ -1024,7 +1024,7 @@ function FakturPembelianTab({ savePaymentsOut, canPay, products, suppliers, pos,
   };
 
   // Catat pembayaran ke supplier langsung dari daftar faktur (form yang sama dengan menu Finance)
-  const pSisa = (inv) => Math.max(0, getPInvoiceTotal(inv) - (pInvoicePaidAmount ? pInvoicePaidAmount(inv.id) : 0) - (pInvoiceReturnedAmount ? pInvoiceReturnedAmount(inv.id) : 0));
+  const pSisa = (inv) => sisaTagihan(getPInvoiceTotal(inv) - (pInvoicePaidAmount ? pInvoicePaidAmount(inv.id) : 0) - (pInvoiceReturnedAmount ? pInvoiceReturnedAmount(inv.id) : 0));
   const { openPay, dialog: payDialog } = usePaymentDialog({
     invoices: [], pInvoices, sos: [], customers: [], paymentsIn: [], paymentsOut, savePaymentsIn: null, savePaymentsOut,
     invoiceReturnedAmount: null, getInvoiceSisa: () => 0, getPInvoiceSisa: pSisa, notify, uid, todayISO, fmtIDR, colorConfig,
@@ -1038,7 +1038,7 @@ function FakturPembelianTab({ savePaymentsOut, canPay, products, suppliers, pos,
         const total = getPInvoiceTotal(inv); // <-- UBAH DI SINI (sebelumnya pInvoiceTotal(inv))
         const paid = pInvoicePaidAmount ? pInvoicePaidAmount(inv.id) : 0;
         const ret = pInvoiceReturnedAmount ? pInvoiceReturnedAmount(inv.id) : 0;
-        const sisa = Math.max(0, total - paid - ret);
+        const sisa = sisaTagihan(total - paid - ret);
         const isLunas = sisa <= 0 && total > 0; // Hanya Lunas jika Total > 0
         let paidDate = "";
         if (isLunas) {

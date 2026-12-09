@@ -98,3 +98,7 @@ export function cleanDeductions(deductions) {
     .filter((d) => d && num(d.value) > 0)
     .map((d) => ({ id: d.id, kind: d.kind === "fee" ? "fee" : "diskon", mode: d.mode === "amount" ? "amount" : "percent", value: num(d.value), note: String(d.note || "").trim() }));
 }
+
+// Sisa tagihan / hutang. Pecahan di bawah Rp1 (efek hitung PPN & diskon persen) dianggap lunas,
+// supaya faktur yang sudah dibayar penuh tidak tetap muncul dengan sisa "Rp0".
+export const sisaTagihan = (n) => (n >= 1 ? n : 0);

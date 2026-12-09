@@ -38,7 +38,7 @@ let PENDING_REPORT_SUBTAB = null;
 import { settledAmount, potonganOf, potonganLabel } from "./paymentDeductions";
 import { myClasses, setOfficersCache, setSignaturesCache, signatureMode, isCleared } from "./qa";
 import { subscribeSignatures, subscribeRoles, syncRoles, backfillLegacySignatures, watchBackfill } from "./qaSignatures";
-import { computeBill, itemLineTotal } from "./billing";
+import { computeBill, itemLineTotal, sisaTagihan } from "./billing";
 import { invoiceSoIds, invoiceHasSO } from "./invoiceLinks";
 import { saveListsAtomic } from "./storage";
 import { setAtomicCommitter, currentAtomicScope, queueAtomic } from "./atomicScope";
@@ -1440,7 +1440,7 @@ function PharmaERP({ userEmail, onLogout }) {
   
   function pInvoicePaidAmount(invId) { return (paymentsOut || []).filter((p) => p.pInvoiceId === invId).reduce((s, p) => s + p.amount, 0); }
   function pInvoiceReturnedAmount(invId) { return (pReturns || []).filter((r) => r.pInvoiceId === invId).reduce((s, r) => s + (r.items || []).reduce((s2, it) => s2 + it.qty * it.unitPrice, 0), 0); }
-  function pInvoiceSisa(inv) { return Math.max(0, pInvoiceTotal(inv) - pInvoiceReturnedAmount(inv.id) - pInvoicePaidAmount(inv.id)); }
+  function pInvoiceSisa(inv) { return sisaTagihan(pInvoiceTotal(inv) - pInvoiceReturnedAmount(inv.id) - pInvoicePaidAmount(inv.id)); }
 
   // DP yang dipotongkan ke 1 faktur.
   // SO yang dipecah jadi beberapa faktur: DP motong faktur pertama dulu (urutan pembuatan),
@@ -1477,7 +1477,7 @@ function PharmaERP({ userEmail, onLogout }) {
   }
 
   function invoiceSisa(inv) {
-    return Math.max(0, invoiceTotal(inv) - invoiceReturnedAmount(inv.id) - invoiceDPAmount(inv) - invoicePaidAmount(inv.id));
+    return sisaTagihan(invoiceTotal(inv) - invoiceReturnedAmount(inv.id) - invoiceDPAmount(inv) - invoicePaidAmount(inv.id));
   }
 
   const arOutstanding = useMemo(() => (invoices || []).reduce((s, inv) => s + invoiceSisa(inv), 0), [invoices, returns, paymentsIn]);
@@ -3077,7 +3077,7 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
         .reduce((s, r) => s + (r.items || []).reduce((sub, it) => sub + (it.qty * it.unitPrice), 0), 0);
 
       const total = inv.totalAmount || inv.total || invoiceTotal(inv);
-      const sisaHutang = Math.max(0, total - paid - ret - dpUsed);
+      const sisaHutang = sisaTagihan(total - paid - ret - dpUsed);
 
       const invDate = new Date(inv.date || todayISO());
       const diffDays = Math.floor((today - invDate) / (1000 * 60 * 60 * 24));

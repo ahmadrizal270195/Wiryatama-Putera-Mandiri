@@ -2,7 +2,7 @@ import React, { useState, useMemo } from "react";
 import { Wallet, CreditCard, Receipt, PiggyBank, Plus, Calendar, Filter, Search, X } from "lucide-react";
 import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, ResponsiveTable } from "../components/UIComponents";
 import { isCleared, blockedReason } from "../qa";
-import { computeBill } from "../billing";
+import { computeBill, sisaTagihan } from "../billing";
 import { invoiceSoIds, invoiceHasSO } from "../invoiceLinks";
 import { startOfMonthISO, startOfLastMonthISO, endOfLastMonthISO } from "../dateUtils";
 import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, cleanPotongan, isTaxCollector, potonganLabel, lainBase, belowCollectionThreshold } from "../paymentDeductions";
@@ -102,7 +102,7 @@ export default function FinanceView(props) {
     const paid = typeof invoicePaidAmount === "function" ? invoicePaidAmount(inv.id) : 0;
     const ret = typeof invoiceReturnedAmount === "function" ? invoiceReturnedAmount(inv.id) : 0;
     const dp = typeof invoiceDPAmount === "function" ? invoiceDPAmount(inv) : (typeof soDPAmount === "function" ? soDPAmount(invoiceSoIds(inv)) : 0);
-    return Math.max(0, total - paid - ret - dp);
+    return sisaTagihan(total - paid - ret - dp);
   };
 
   // HELPER KALKULASI TOTAL TAGIHAN AKURAT DI FINANCE
@@ -127,7 +127,7 @@ export default function FinanceView(props) {
     const total = getPInvoiceTotal(inv);
     const paid = typeof pInvoicePaidAmount === "function" ? pInvoicePaidAmount(inv.id) : 0;
     const ret = typeof pInvoiceReturnedAmount === "function" ? pInvoiceReturnedAmount(inv.id) : 0;
-    return Math.max(0, total - paid - ret);
+    return sisaTagihan(total - paid - ret);
   };
 
 

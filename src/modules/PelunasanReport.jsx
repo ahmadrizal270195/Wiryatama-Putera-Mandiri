@@ -134,7 +134,7 @@ export default function PelunasanReport({
         const ret = invoiceReturnedAmount ? invoiceReturnedAmount(inv.id) : 0;
         const dp = invoiceDPAmount ? invoiceDPAmount(inv) : 0;
         const sisa = total - ret - dp - paid - pot;
-        if (sisa > 0.5) continue;
+        if (sisa >= 1) continue;
         let paidDate = "";
         [...pays, ...dps].forEach((p) => { if ((p.date || "") > paidDate) paidDate = p.date || ""; });
         if (!paidDate) paidDate = inv.date || "";

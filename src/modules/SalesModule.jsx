@@ -9,7 +9,7 @@ import { golonganCodeString, obatKerasBlockMessage } from "../docNumber";
 import { nextDocNumber, isNumberTaken, golonganOfItems, docCode, isAutoFormat, numberGolMismatch, mixedMessage, GOLONGAN_LABEL, splitOrderByGolongan, nextDocNumbersForGroups } from "../docNumber";
 import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, ResponsiveTable } from "../components/UIComponents";
 import { choosePaperAndPrint, printDocumentContent, QASignatureBlock, PrintArea, DocHeader, DocParties, DocTable, SignatureRow, PaymentInfo } from "../print";
-import { computeBill, normalizeDeductions, legacyDiscountFields, cleanDeductions, itemsSubtotal } from "../billing";
+import { computeBill, normalizeDeductions, legacyDiscountFields, cleanDeductions, itemsSubtotal, sisaTagihan } from "../billing";
 import { ItemsTable, DeductionsEditor, BillSummary, AddedBadge } from "../components/OrderEditor";
 import SearchableSelect from "../components/SearchableSelect";
 import DuplicateCheckModal from "../components/DuplicateCheck";
@@ -1282,7 +1282,7 @@ function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryN
   // Faktur yang riwayat pembayarannya lagi dibuka
   const [openHist, setOpenHist] = useState(() => new Set());
   // Catat pembayaran langsung dari daftar faktur (form yang sama dengan menu Finance)
-  const invSisa = (inv) => Math.max(0, (invoiceTotal ? invoiceTotal(inv) : 0) - (invoiceReturnedAmount ? invoiceReturnedAmount(inv.id) : 0)
+  const invSisa = (inv) => sisaTagihan((invoiceTotal ? invoiceTotal(inv) : 0) - (invoiceReturnedAmount ? invoiceReturnedAmount(inv.id) : 0)
     - (invoiceDPAmount ? invoiceDPAmount(inv) : 0) - (invoicePaidAmount ? invoicePaidAmount(inv.id) : 0));
   const { openPay, dialog: payDialog } = usePaymentDialog({
     invoices, pInvoices: [], sos, customers, paymentsIn, paymentsOut: [], savePaymentsIn, savePaymentsOut: null,
@@ -1328,7 +1328,7 @@ function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryN
         const paid = invoicePaidAmount ? invoicePaidAmount(inv.id) : 0;
         const ret = invoiceReturnedAmount ? invoiceReturnedAmount(inv.id) : 0;
         const dp = invoiceDPAmount ? invoiceDPAmount(inv) : (soDPAmount ? soDPAmount(invoiceSoIds(inv)) : 0);
-        const sisa = Math.max(0, total - ret - dp - paid);
+        const sisa = sisaTagihan(total - ret - dp - paid);
         const isLunas = sisa <= 0;
         // Tanggal lunas = tanggal pembayaran terakhir (pelunasan faktur atau DP SO-nya)
         let paidDate = "";
@@ -2081,7 +2081,7 @@ function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryN
                 const _bill = computeBill(printInv, { includeOngkir: false }); // pemotongan (diskon & fee) ikut dihitung
                 const taxInfo = { ..._bill, total: _bill.afterTax - _bill.fee };
                 const ongkirVal = Number(printInv.ongkir) || 0;
-                const sisa = Math.max(0, taxInfo.total + ongkirVal - ret - dp - paid);
+                const sisa = sisaTagihan(taxInfo.total + ongkirVal - ret - dp - paid);
                 const printCust = (customers || []).find((c) => c.id === (printInv.customerId || (sos || []).find((x) => x.id === printInv.soId)?.customerId));
                 const ppnDipungut = isTaxCollector(printCust) && taxInfo.ppn > 0;
 
