@@ -1,0 +1,95 @@
+// =====================================================================
+//  DAFTAR AKUN (CHART OF ACCOUNTS) BAWAAN
+//  type: aset | liabilitas | ekuitas | pendapatan | hpp | beban
+//  normal: sisi saldo normal ("D" debit / "K" kredit)
+//  Akun kas & bank bisa ditambah di Pengaturan Akuntansi (kode 1-11xx).
+// =====================================================================
+export const ACCOUNT_TYPES = [
+  { id: "aset", label: "Aset", normal: "D", group: "neraca" },
+  { id: "liabilitas", label: "Liabilitas", normal: "K", group: "neraca" },
+  { id: "ekuitas", label: "Ekuitas", normal: "K", group: "neraca" },
+  { id: "pendapatan", label: "Pendapatan", normal: "K", group: "labarugi" },
+  { id: "hpp", label: "Harga Pokok Penjualan", normal: "D", group: "labarugi" },
+  { id: "beban", label: "Beban", normal: "D", group: "labarugi" },
+];
+
+// Kode akun yang dipakai jurnal otomatis (jangan dihapus / diubah kodenya)
+export const AC = {
+  KAS: "1-1100", BANK: "1-1200",
+  PIUTANG: "1-2100", PERSEDIAAN: "1-2200", PPN_MASUKAN: "1-2300", PPH_DIMUKA: "1-2400", SEWA_DIMUKA: "1-2500",
+  ASET_TETAP: "1-3000", AKUM_PENYUSUTAN: "1-3900",
+  HUTANG: "2-1100", PPN_KELUARAN: "2-1200", UANG_MUKA_PELANGGAN: "2-1300", HUTANG_PAJAK: "2-1400", PINJAMAN: "2-2100",
+  MODAL: "3-1000", LABA_DITAHAN: "3-2000", PRIVE: "3-3000",
+  PENJUALAN: "4-1000", RETUR_PENJUALAN: "4-1100", PENDAPATAN_ONGKIR: "4-2000", PENDAPATAN_LAIN: "4-9000",
+  HPP: "5-1000",
+  GAJI: "6-1100", SEWA: "6-1200", TRANSPORTASI: "6-1300", UTILITAS: "6-1400", PERIZINAN: "6-1500",
+  FEE_PENJUALAN: "6-1600", ONGKIR_PEMBELIAN: "6-1700", PEMUSNAHAN: "6-1800", ADMIN_BANK: "6-1900", BEBAN_LAIN: "6-9000",
+};
+
+export const DEFAULT_ACCOUNTS = [
+  { code: AC.KAS, name: "Kas", type: "aset", system: true },
+  { code: AC.BANK, name: "Bank Utama", type: "aset", system: true },
+  { code: AC.PIUTANG, name: "Piutang Usaha", type: "aset", system: true },
+  { code: AC.PERSEDIAAN, name: "Persediaan Barang Dagang", type: "aset", system: true },
+  { code: AC.PPN_MASUKAN, name: "PPN Masukan", type: "aset", system: true },
+  { code: AC.PPH_DIMUKA, name: "PPh Dibayar di Muka (PPh 22/23)", type: "aset", system: true },
+  { code: AC.SEWA_DIMUKA, name: "Sewa Dibayar di Muka", type: "aset", system: true },
+  { code: AC.ASET_TETAP, name: "Aset Tetap (Harga Perolehan)", type: "aset", system: true },
+  { code: AC.AKUM_PENYUSUTAN, name: "Akumulasi Penyusutan", type: "aset", contra: true, system: true },
+  { code: AC.HUTANG, name: "Hutang Usaha", type: "liabilitas", system: true },
+  { code: AC.PPN_KELUARAN, name: "PPN Keluaran", type: "liabilitas", system: true },
+  { code: AC.UANG_MUKA_PELANGGAN, name: "Uang Muka Pelanggan (DP)", type: "liabilitas", system: true },
+  { code: AC.HUTANG_PAJAK, name: "Hutang Pajak Lainnya", type: "liabilitas", system: true },
+  { code: AC.PINJAMAN, name: "Hutang Bank / Pinjaman", type: "liabilitas", system: true },
+  { code: AC.MODAL, name: "Modal Disetor", type: "ekuitas", system: true },
+  { code: AC.LABA_DITAHAN, name: "Saldo Laba Ditahan", type: "ekuitas", system: true },
+  { code: AC.PRIVE, name: "Prive / Dividen", type: "ekuitas", contra: true, system: true },
+  { code: AC.PENJUALAN, name: "Penjualan", type: "pendapatan", system: true },
+  { code: AC.RETUR_PENJUALAN, name: "Retur Penjualan", type: "pendapatan", contra: true, system: true },
+  { code: AC.PENDAPATAN_ONGKIR, name: "Pendapatan Ongkir", type: "pendapatan", system: true },
+  { code: AC.PENDAPATAN_LAIN, name: "Pendapatan Lain-lain", type: "pendapatan", system: true },
+  { code: AC.HPP, name: "Harga Pokok Penjualan", type: "hpp", system: true },
+  { code: AC.GAJI, name: "Beban Gaji Karyawan", type: "beban", system: true },
+  { code: AC.SEWA, name: "Beban Sewa", type: "beban", system: true },
+  { code: AC.TRANSPORTASI, name: "Beban Transportasi & Logistik", type: "beban", system: true },
+  { code: AC.UTILITAS, name: "Beban Utilitas", type: "beban", system: true },
+  { code: AC.PERIZINAN, name: "Beban Perizinan & Legalitas", type: "beban", system: true },
+  { code: AC.FEE_PENJUALAN, name: "Beban Fee Penjualan", type: "beban", system: true },
+  { code: AC.ONGKIR_PEMBELIAN, name: "Beban Ongkir Pembelian", type: "beban", system: true },
+  { code: AC.PEMUSNAHAN, name: "Beban Pemusnahan Stok", type: "beban", system: true },
+  { code: AC.ADMIN_BANK, name: "Beban Admin Bank & Potongan Pelanggan", type: "beban", system: true },
+  { code: AC.BEBAN_LAIN, name: "Beban Lain-lain", type: "beban", system: true },
+];
+
+// Kategori Biaya Operasional (menu Finance) -> akun beban
+export const EXPENSE_ACCOUNT = {
+  "Sewa Gudang (Bulanan)": AC.SEWA,
+  "Transportasi & Logistik": AC.TRANSPORTASI,
+  "Gaji Karyawan": AC.GAJI,
+  "Utilitas": AC.UTILITAS,
+  "Perizinan & Legalitas": AC.PERIZINAN,
+  "Lainnya": AC.BEBAN_LAIN,
+};
+
+export const typeOf = (id) => ACCOUNT_TYPES.find((t) => t.id === id);
+
+// Saldo normal sebuah akun (akun kontra berlawanan dengan tipenya)
+export function normalSide(acc) {
+  const base = typeOf(acc?.type)?.normal || "D";
+  return acc?.contra ? (base === "D" ? "K" : "D") : base;
+}
+
+export const DEFAULT_CASH_ACCOUNTS = [
+  { id: "kas", code: AC.KAS, name: "Kas", kind: "kas" },
+  { id: "bank1", code: AC.BANK, name: "Bank Utama", kind: "bank" },
+];
+
+// Gabung akun bawaan + akun kas/bank tambahan + akun tambahan pengguna
+export function allAccounts(settings) {
+  const map = new Map(DEFAULT_ACCOUNTS.map((a) => [a.code, a]));
+  (settings?.cashAccounts || DEFAULT_CASH_ACCOUNTS).forEach((c) => {
+    map.set(c.code, { ...(map.get(c.code) || {}), code: c.code, name: c.name, type: "aset", cash: true, kind: c.kind, system: map.get(c.code)?.system });
+  });
+  (settings?.customAccounts || []).forEach((a) => { if (a?.code && !map.has(a.code)) map.set(a.code, { ...a }); });
+  return [...map.values()].sort((a, b) => a.code.localeCompare(b.code));
+}

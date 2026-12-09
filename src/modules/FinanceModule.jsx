@@ -8,6 +8,7 @@ import { startOfMonthISO, startOfLastMonthISO, endOfLastMonthISO } from "../date
 import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, cleanPotongan, isTaxCollector, potonganLabel, lainBase, belowCollectionThreshold } from "../paymentDeductions";
 import InstansiFixPanel from "./InstansiFixPanel";
 import CollectionList from "./CollectionList";
+import AccountingModule from "./AccountingModule";
 import { usePaymentDialog, PAYMENT_METHODS } from "../components/PaymentDialog";
 
 
@@ -57,7 +58,7 @@ export default function FinanceView(props) {
     arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth,
     invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, invoiceSisa,
     pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa,
-    colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax
+    colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, disposals, invoiceProfit
   } = props;
 
   const COLOR = colorConfig || {};
@@ -221,6 +222,7 @@ export default function FinanceView(props) {
     { id: "history", label: `Riwayat Pembayaran (${filteredPaymentsIn.length + filteredPaymentsOut.length})` },
     { id: "expenses", label: `Biaya Operasional (${filteredExpenses.length})` },
     { id: "instansi", label: "Koreksi Instansi" },
+    { id: "akuntansi", label: "Akuntansi" },
   ];
 
   return (
@@ -465,6 +467,16 @@ export default function FinanceView(props) {
       )}
 
       {/* SUBTAB 4: BIAYA OPERASIONAL (DENGAN FILTER TANGGAL) */}
+      {/* AKUNTANSI: COA, saldo awal, kas & bank, jurnal */}
+      {subTab === "akuntansi" && (
+        <AccountingModule
+          invoices={invoices} pInvoices={pInvoices} paymentsIn={paymentsIn} paymentsOut={paymentsOut} expenses={expenses}
+          disposals={disposals} returns={returns} pReturns={pReturns} sos={sos} customers={customers} suppliers={suppliers}
+          invoiceProfit={invoiceProfit} invoiceDPAmount={invoiceDPAmount} invoiceReturnedAmount={invoiceReturnedAmount}
+          findName={findName} fmtIDR={fmtIDR} fmtDate={fmtDate} todayISO={todayISO} notify={notify} uid={uid} COLOR={COLOR}
+        />
+      )}
+
       {/* DAFTAR TAGIHAN UNTUK SALES */}
       {subTab === "tagihan" && (
         <CollectionList

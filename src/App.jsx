@@ -1477,6 +1477,11 @@ function PharmaERP({ userEmail, onLogout }) {
     return computeInvoiceProfit(inv, { batches, deliveryNotes, returns, costOf, invoices }).cogsNet;
   }
 
+  // Laba/HPP/retur satu faktur (dipakai jurnal otomatis di menu Akuntansi)
+  function invoiceProfit(inv) {
+    return computeInvoiceProfit(inv, { batches, deliveryNotes, returns, costOf, invoices });
+  }
+
   function invoiceSisa(inv) {
     return sisaTagihan(invoiceTotal(inv) - invoiceReturnedAmount(inv.id) - invoiceDPAmount(inv) - invoicePaidAmount(inv.id));
   }
@@ -2169,7 +2174,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
         paymentsOut, paymentsIn, expenses, findName, notify,
         arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth,
         invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, invoiceSisa,
-        pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, calcTax 
+        pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, calcTax, disposals, invoiceProfit
       }}
       savePaymentsOut={persist.paymentsOut} 
       savePaymentsIn={persist.paymentsIn} 
