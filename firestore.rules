@@ -9,7 +9,7 @@ service cloud.firestore {
         && (request.auth.token.email.lower() in [
               "ahmadrizal270195@gmail.com",
               "wawakhayrani@gmail.com",
-              "admin@wiryatamaputera.co.id"
+              "yadisuyadi31@gmail.com"
             ]
             || (exists(/databases/$(database)/documents/erp_users/$(request.auth.token.email.lower()))
                 && get(/databases/$(database)/documents/erp_users/$(request.auth.token.email.lower())).data.role == "admin"));
@@ -31,6 +31,43 @@ service cloud.firestore {
             && (get(/databases/$(database)/documents/erp_users/$(request.auth.token.email.lower())).data.role == "finance"
                 || ("access" in get(/databases/$(database)/documents/erp_users/$(request.auth.token.email.lower())).data
                     && "finance" in get(/databases/$(database)/documents/erp_users/$(request.auth.token.email.lower())).data.access)));
+    }
+
+    function myEmail() { return request.auth.token.email.lower(); }
+    function myUserDoc() { return get(/databases/$(database)/documents/erp_users/$(myEmail())).data; }
+
+    // Punya akses ke salah satu modul (dicentang di menu Pengguna)
+    function hasAnyModule(mods) {
+      return isAdmin()
+        || (signedIn()
+            && exists(/databases/$(database)/documents/erp_users/$(myEmail()))
+            && myUserDoc().get("access", []).hasAny(mods));
+    }
+
+    // APJ / PJT aktif (disalin Super Admin dari Master APJ/PJT ke erp_qa_roles)
+    function qaRole() { return get(/databases/$(database)/documents/erp_qa_roles/$(myEmail())).data; }
+    function isQaOfficer() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/erp_qa_roles/$(myEmail()))
+        && (qaRole().get("validUntil", null) == null || request.time < qaRole().validUntil);
+    }
+
+    // Siapa boleh MENULIS tiap jenis data. Modul yang ikut menulis data modul lain
+    // (mis. Penjualan memotong stok, APJ/PJT melepas karantina) ikut dimasukkan.
+    // Key lain (mis. cadangan otomatis erp-auto-backup-*): cukup anggota aktif.
+    function canWriteKey(key) {
+      return key == "erp-qa-officers" ? isAdmin()
+        : (key in ["erp-payments-in", "erp-payments-out", "erp-expenses", "erp-accounting"] ? isFinanceOrAdmin()
+        : (key == "erp-products" ? hasAnyModule(["products"])
+        : (key == "erp-suppliers" ? hasAnyModule(["suppliers", "purchases"])
+        : (key == "erp-customers" ? hasAnyModule(["customers", "sales"])
+        : (key == "erp-stock-batches" ? (hasAnyModule(["stock", "purchases", "sales", "qa"]) || isQaOfficer())
+        : (key == "erp-disposals" ? hasAnyModule(["stock"])
+        : (key in ["erp-purchase-orders", "erp-purchase-receipts", "erp-purchase-invoices"] ? (hasAnyModule(["purchases", "qa"]) || isQaOfficer())
+        : (key == "erp-purchase-returns" ? hasAnyModule(["purchases"])
+        : (key in ["erp-sales-orders", "erp-invoices"] ? (hasAnyModule(["sales", "qa"]) || isQaOfficer())
+        : (key in ["erp-delivery-notes", "erp-returns"] ? hasAnyModule(["sales"])
+        : isMember()))))))))));
     }
 
     function migrated() {
@@ -59,21 +96,37 @@ service cloud.firestore {
     match /erp_store/{key} {
       allow read: if key == "erp-products" 
                   || (key in ["erp-payments-out", "erp-expenses", "erp-accounting"] ? isFinanceOrAdmin() : isMember());
-      allow write: if key == "erp-qa-officers" 
-                      ? isAdmin() 
-                      : (key in ["erp-payments-in", "erp-payments-out", "erp-expenses", "erp-accounting"] 
-                          ? isFinanceOrAdmin() 
-                          : isMember());
+      allow write: if canWriteKey(key);
 
       match /shards/{shardId} {
         allow read: if key == "erp-products" 
                     || (key in ["erp-payments-out", "erp-expenses", "erp-accounting"] ? isFinanceOrAdmin() : isMember());
-        allow write: if key == "erp-qa-officers" 
-                        ? isAdmin() 
-                        : (key in ["erp-payments-in", "erp-payments-out", "erp-expenses", "erp-accounting"] 
-                            ? isFinanceOrAdmin() 
-                            : isMember());
+        allow write: if canWriteKey(key);
       }
+    }
+
+    // Peran APJ/PJT aktif per email. Cuma Super Admin yang boleh ubah.
+    match /erp_qa_roles/{email} {
+      allow read: if isMember() || (signedIn() && email == myEmail());
+      allow write: if isAdmin();
+    }
+
+    // Tanda tangan digital keputusan APJ/PJT. Cuma bisa DIBUAT oleh petugasnya sendiri
+    // (email login = "by", terdaftar di erp_qa_roles untuk kategori itu). Tidak bisa
+    // diubah/dihapus siapa pun. "legacy" = persetujuan lama, cuma Super Admin.
+    match /erp_qa_signatures/{sigId} {
+      allow read: if isMember() || isQaOfficer();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["docKind", "docId", "cls", "status", "by", "byName", "note", "reviewCreatedAt", "at", "legacy"])
+        && request.resource.data.cls in ["obat", "alkes"]
+        && request.resource.data.status in ["approved", "rejected"]
+        && (request.resource.data.get("legacy", false) == true
+              ? isAdmin()
+              : (request.resource.data.by == myEmail()
+                  && isQaOfficer()
+                  && request.resource.data.cls in qaRole().classes
+                  && request.resource.data.docKind in qaRole().get("kinds", ["so", "inv", "po", "bpb", "pinv"])));
+      allow update, delete: if false;
     }
 
     // Data format lama. Setelah migrasi cuma bisa dibaca (cadangan).
