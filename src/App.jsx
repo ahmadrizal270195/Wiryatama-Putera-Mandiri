@@ -1,3 +1,4 @@
+import { PREPAID_CATEGORY, prepaidExpenseInRange, disposalValue } from "./expenseRules";
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import {
@@ -2186,6 +2187,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
 {tab === "reports" && (
   currentUserAccess.includes("reports") ? (
     <ReportsView 
+      disposals={disposals}
       canSeePnL={isFinanceOrAdmin}
       company={companyProfile}
       products={products} 
@@ -2999,7 +3001,7 @@ function PurchaseReportTab({ start, end, purchaseTotal, allPurchaseDocs, product
   );
 }
 
-function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvoices, pReceipts, returns, pReturns, paymentsIn, paymentsOut, invoiceDPAmount, invoiceReturnedAmount, pInvoiceReturnedAmount, expenses, batches, deliveryNotes, findName, pInvoiceTotal, invoiceTotal, invoiceNetSalesDPP, currentUserEmail, canSeePnL, company }) {
+function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvoices, pReceipts, returns, pReturns, paymentsIn, paymentsOut, invoiceDPAmount, invoiceReturnedAmount, pInvoiceReturnedAmount, expenses, batches, deliveryNotes, findName, pInvoiceTotal, invoiceTotal, invoiceNetSalesDPP, currentUserEmail, canSeePnL, company, disposals }) {
   const isSuperAdminOrFinance = !!canSeePnL || ADMIN_FINANCE_EMAILS.includes((currentUserEmail || "").toLowerCase());
 
   const [subTab, setSubTab] = useState(() => {
@@ -3190,10 +3192,14 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
     // Rincian beban operasional per kategori akun (buat ditampilkan & dicetak)
     const expenseByCategory = {};
     (expenses || []).forEach((e) => {
+      if (e.category === PREPAID_CATEGORY) {
+        // Sewa dibayar di muka: 1/12 per bulan selama 12 bulan, bukan sekaligus di bulan bayar
+        const v = prepaidExpenseInRange(e.amount, e.date, start, end);
+        if (v > 0) { periodExpenses += v; expenseByCategory[PREPAID_CATEGORY] = (expenseByCategory[PREPAID_CATEGORY] || 0) + v; }
+        return;
+      }
       if (!inRange(e.date)) return;
-      const val = e.category === "Sewa Dibayar di Muka (Prepaid 1 Tahun)"
-        ? (Number(e.amount) || 0) / 12
-        : (Number(e.amount) || 0);
+      const val = Number(e.amount) || 0;
       periodExpenses += val;
       const cat = e.category || "Lain-lain";
       expenseByCategory[cat] = (expenseByCategory[cat] || 0) + val;
@@ -3209,6 +3215,13 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
         periodExpenses += v;
         expenseByCategory[cat] = (expenseByCategory[cat] || 0) + v;
       });
+    });
+    // Pemusnahan stok (kedaluwarsa / rusak) = beban sebesar nilai modal barang yang dimusnahkan
+    (disposals || []).forEach((d) => {
+      if (!inRange(d.date)) return;
+      const v = disposalValue(d);
+      if (v > 0) expenseByCategory["Pemusnahan Stok"] = (expenseByCategory["Pemusnahan Stok"] || 0) + v;
+      periodExpenses += v;
     });
     const expenseCategoryList = Object.entries(expenseByCategory)
       .filter(([, v]) => v > 0)
@@ -3229,7 +3242,7 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
     const netProfit = grossProfit - periodExpenses + feePembelian;
 
     return { grossSalesDPP, salesReturnsVal, netSales, totalCOGS, grossProfit, periodExpenses, expenseCategoryList, ongkirPembelian, feePenjualan, feePembelian, netProfit };
-  }, [invoiceProfitRows, filteredInvoices, expenses, pInvoices, paymentsIn, start, end]);
+  }, [invoiceProfitRows, filteredInvoices, expenses, disposals, pInvoices, paymentsIn, start, end]);
 
   function aggregateByProduct(docs) {
     const map = {};
