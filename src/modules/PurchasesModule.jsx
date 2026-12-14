@@ -1469,11 +1469,13 @@ function FakturPembelianTab({ savePaymentsOut, canPay, products, suppliers, pos,
             onChange={(e) => setPInvSearch(e.target.value)}
             colorConfig={colorConfig}
           />
+          {canPay && (
           <Select value={pInvStatusFilter} onChange={(e) => setPInvStatusFilter(e.target.value)} colorConfig={colorConfig}>
             <option value="ALL">Semua Status</option>
             <option value="BELUM_LUNAS">Belum Lunas (Hutang)</option>
             <option value="LUNAS">Sudah Lunas</option>
           </Select>
+          )}
           <TextInput type="month" value={pInvMonth} onChange={(e) => setMonthFilter(e.target.value)} colorConfig={colorConfig} title="Filter bulan (kosongkan = semua)" />
           <Select value={pInvMonthBy} onChange={(e) => setPInvMonthBy(e.target.value)} colorConfig={colorConfig}>
             <option value="paid">Bulan dilunasi</option>
@@ -1526,7 +1528,11 @@ function FakturPembelianTab({ savePaymentsOut, canPay, products, suppliers, pos,
             const po = (pos || []).find((x) => x.id === inv.poId);
             const total = inv.total;
             const sisa = inv.sisa;
-            const canEditOrCancel = pInvoicePaidAmount(inv.id) === 0 && !(pReturns || []).some((r) => r.pInvoiceId === inv.id);
+            // Finance: boleh edit/batal selama belum ada pembayaran & retur.
+            // Non-Finance (mis. sales) tidak bisa melihat pembayaran, jadi hanya boleh selama faktur MASIH menunggu
+            // approval APJ/PJT (belum mungkin dibayar). Sudah approve / tanpa approval -> koreksi lewat Finance.
+            const qaState = reviewState(inv);
+            const canEditOrCancel = (canPay ? pInvoicePaidAmount(inv.id) === 0 : (qaState === "pending" || qaState === "rejected")) && !(pReturns || []).some((r) => r.pInvoiceId === inv.id);
             const histOpen = openHist.has(inv.id);
             return (
               <React.Fragment key={inv.id}>
@@ -1536,7 +1542,7 @@ function FakturPembelianTab({ savePaymentsOut, canPay, products, suppliers, pos,
                 <td className="px-4 py-2.5" style={{ color: colorConfig?.ink }}>{findName(suppliers, inv.supplierId)}</td>
                 <td className="px-4 py-2.5 tabular-nums text-xs" style={{ color: colorConfig?.inkSoft }}>{fmtDate(inv.date)}</td>
                 <td className="px-4 py-2.5 tabular-nums" style={{ color: colorConfig?.ink }}>{fmtIDR(total)}</td>
-                <td className="px-4 py-2.5"><Badge tone={sisa > 0 ? "danger" : "good"} colorConfig={colorConfig}>{sisa > 0 ? fmtIDR(sisa) : "Lunas"}</Badge>{sisa <= 0 && inv.paidDate && <div className="text-[10px] mt-0.5 tabular-nums" style={{ color: colorConfig?.inkSoft }}>{fmtDate(inv.paidDate)}</div>}</td>
+                <td className="px-4 py-2.5">{!canPay ? <span className="text-xs" style={{ color: colorConfig?.inkSoft }} title="Status pembayaran hanya terlihat oleh Finance">-</span> : <><Badge tone={sisa > 0 ? "danger" : "good"} colorConfig={colorConfig}>{sisa > 0 ? fmtIDR(sisa) : "Lunas"}</Badge>{sisa <= 0 && inv.paidDate && <div className="text-[10px] mt-0.5 tabular-nums" style={{ color: colorConfig?.inkSoft }}>{fmtDate(inv.paidDate)}</div>}</>}</td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">
                   <div className="flex items-center justify-end gap-2">
                     <button onClick={() => setDetailInv(inv)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>Detail</button>
