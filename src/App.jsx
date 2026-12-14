@@ -160,7 +160,7 @@ const ACTIVE_TAB_KEY = "erp-last-active-tab";
 const ADMIN_FINANCE_EMAILS = [
   "ahmadrizal270195@gmail.com",
   "wawakhayrani@gmail.com",
-  "admin@wiryatamaputera.co.id"
+  "yadisuyadi31@gmail.com"
 ];
 
 const DEFAULT_COMPANY_PROFILE = {
