@@ -3,7 +3,7 @@ import { withAtomic } from "../atomicScope";
 import PaymentHistory from "../components/PaymentHistory";
 import { usePaymentDialog } from "../components/PaymentDialog";
 import { Plus, Printer, FileText, Trash2, Search, History, Wallet, Pencil, XCircle } from "lucide-react";
-import { newReview, isCleared, blockedReason, QABadge, reviewState, requiredClasses } from "../qa";
+import { newReview, isCleared, blockedReason, QABadge, reviewState, requiredClasses, signatureMode } from "../qa";
 import { newestFirst, createdRank } from "../invoiceLinks";
 import { nextDocNumber, isNumberTaken, golonganOfItems, docCode, isAutoFormat, numberGolMismatch, mixedMessage, GOLONGAN_LABEL, splitOrderByGolongan, nextDocNumbersForGroups } from "../docNumber";
 import { choosePaperAndPrint, QASignatureBlock, PrintArea, DocHeader, DocParties, DocTable, SignatureRow } from "../print";
@@ -76,7 +76,7 @@ export default function PurchasesView({
   products, suppliers, pos, batches, pReceipts, pInvoices, pReturns, paymentsOut,
   savePOs, saveBatches, savePReceipts, savePInvoices, savePReturns, findName, notify,
   poTotal, pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, stockByProduct, saveSuppliers,
-  colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE, savePaymentsOut, canPay
+  colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE, savePaymentsOut, canPay, canSeePayments
 }) {
   const [subTab, setSubTab] = useState("po");
 
@@ -169,7 +169,7 @@ export default function PurchasesView({
         <BPBTab {...{ products, suppliers, pos, batches, pReceipts, pInvoices, saveBatches, savePOs, savePReceipts, findName, notify, getPOStatus, receivedQty, colorConfig, uid, todayISO, fmtDate, fmtIDR, COMPANY_PROFILE }} />
       )}
       {subTab === "faktur" && (
-        <FakturPembelianTab {...{ savePaymentsOut, canPay, products, suppliers, pos, batches, pReceipts, pInvoices, paymentsOut, pReturns, saveBatches, savePInvoices, saveSuppliers, findName, notify, getPOStatus, pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax }} />
+        <FakturPembelianTab {...{ savePaymentsOut, canPay, canSeePayments: canSeePayments ?? canPay, products, suppliers, pos, batches, pReceipts, pInvoices, paymentsOut, pReturns, saveBatches, savePInvoices, saveSuppliers, findName, notify, getPOStatus, pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax }} />
       )}
       {subTab === "retur" && (
         <ReturPembelianTab {...{ products, suppliers, pos, pInvoices, pReturns, pReceipts, batches, saveBatches, savePReturns, findName, notify, pInvoiceTotal, pInvoiceReturnedAmount, colorConfig, uid, todayISO, fmtDate, fmtIDR, COMPANY_PROFILE }} />
@@ -950,7 +950,7 @@ function BPBTab({ products, suppliers, pos, batches, pReceipts, pInvoices, saveB
 }
 
 // --- SUB-KOMPONEN FAKTUR PEMBELIAN TAB ---
-function FakturPembelianTab({ savePaymentsOut, canPay, products, suppliers, pos, batches, pReceipts, pInvoices, paymentsOut, pReturns, saveBatches, savePInvoices, saveSuppliers, findName, notify, getPOStatus, pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax }) {
+function FakturPembelianTab({ savePaymentsOut, canPay, canSeePayments, products, suppliers, pos, batches, pReceipts, pInvoices, paymentsOut, pReturns, saveBatches, savePInvoices, saveSuppliers, findName, notify, getPOStatus, pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax }) {
   const [detailInv, setDetailInv] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [modalDirect, setModalDirect] = useState(false);
@@ -1469,7 +1469,7 @@ function FakturPembelianTab({ savePaymentsOut, canPay, products, suppliers, pos,
             onChange={(e) => setPInvSearch(e.target.value)}
             colorConfig={colorConfig}
           />
-          {canPay && (
+          {canSeePayments && (
           <Select value={pInvStatusFilter} onChange={(e) => setPInvStatusFilter(e.target.value)} colorConfig={colorConfig}>
             <option value="ALL">Semua Status</option>
             <option value="BELUM_LUNAS">Belum Lunas (Hutang)</option>
@@ -1528,11 +1528,10 @@ function FakturPembelianTab({ savePaymentsOut, canPay, products, suppliers, pos,
             const po = (pos || []).find((x) => x.id === inv.poId);
             const total = inv.total;
             const sisa = inv.sisa;
-            // Finance: boleh edit/batal selama belum ada pembayaran & retur.
-            // Non-Finance (mis. sales) tidak bisa melihat pembayaran, jadi hanya boleh selama faktur MASIH menunggu
-            // approval APJ/PJT (belum mungkin dibayar). Sudah approve / tanpa approval -> koreksi lewat Finance.
+            // Selama pembayaran terbaca (Finance, Admin, pengguna Pembelian): edit/batal hanya kalau belum ada pembayaran & retur.
+            // Kalau pembayaran tidak terbaca, hanya boleh selama faktur masih menunggu approval APJ/PJT (belum mungkin dibayar).
             const qaState = reviewState(inv);
-            const canEditOrCancel = (canPay ? pInvoicePaidAmount(inv.id) === 0 : (qaState === "pending" || qaState === "rejected")) && !(pReturns || []).some((r) => r.pInvoiceId === inv.id);
+            const canEditOrCancel = (canSeePayments ? pInvoicePaidAmount(inv.id) === 0 : (signatureMode() !== "loading" && (qaState === "pending" || qaState === "rejected"))) && !(pReturns || []).some((r) => r.pInvoiceId === inv.id);
             const histOpen = openHist.has(inv.id);
             return (
               <React.Fragment key={inv.id}>
@@ -1542,7 +1541,7 @@ function FakturPembelianTab({ savePaymentsOut, canPay, products, suppliers, pos,
                 <td className="px-4 py-2.5" style={{ color: colorConfig?.ink }}>{findName(suppliers, inv.supplierId)}</td>
                 <td className="px-4 py-2.5 tabular-nums text-xs" style={{ color: colorConfig?.inkSoft }}>{fmtDate(inv.date)}</td>
                 <td className="px-4 py-2.5 tabular-nums" style={{ color: colorConfig?.ink }}>{fmtIDR(total)}</td>
-                <td className="px-4 py-2.5">{!canPay ? <span className="text-xs" style={{ color: colorConfig?.inkSoft }} title="Status pembayaran hanya terlihat oleh Finance">-</span> : <><Badge tone={sisa > 0 ? "danger" : "good"} colorConfig={colorConfig}>{sisa > 0 ? fmtIDR(sisa) : "Lunas"}</Badge>{sisa <= 0 && inv.paidDate && <div className="text-[10px] mt-0.5 tabular-nums" style={{ color: colorConfig?.inkSoft }}>{fmtDate(inv.paidDate)}</div>}</>}</td>
+                <td className="px-4 py-2.5">{!canSeePayments ? <span className="text-xs" style={{ color: colorConfig?.inkSoft }} title="Status pembayaran hanya terlihat oleh Finance">-</span> : <><Badge tone={sisa > 0 ? "danger" : "good"} colorConfig={colorConfig}>{sisa > 0 ? fmtIDR(sisa) : "Lunas"}</Badge>{sisa <= 0 && inv.paidDate && <div className="text-[10px] mt-0.5 tabular-nums" style={{ color: colorConfig?.inkSoft }}>{fmtDate(inv.paidDate)}</div>}</>}</td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">
                   <div className="flex items-center justify-end gap-2">
                     <button onClick={() => setDetailInv(inv)} className="text-xs font-medium cursor-pointer" style={{ color: colorConfig?.accent }}>Detail</button>

@@ -2142,6 +2142,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       colorConfig={APP_COLOR} uid={uid} todayISO={todayISO} fmtDate={fmtDate} fmtIDR={fmtIDR}
       calcTax={calcTax} COMPANY_PROFILE={companyProfile}
       savePaymentsOut={persist.paymentsOut} canPay={isFinanceOrAdmin}
+      canSeePayments={isFinanceOrAdmin || currentUserAccess.includes("purchases")}
     />
   ) : <AccessDenied />
 )}
