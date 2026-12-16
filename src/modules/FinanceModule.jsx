@@ -7,6 +7,7 @@ import { invoiceSoIds, invoiceHasSO } from "../invoiceLinks";
 import { startOfMonthISO, startOfLastMonthISO, endOfLastMonthISO } from "../dateUtils";
 import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, cleanPotongan, isTaxCollector, potonganLabel, lainBase, belowCollectionThreshold } from "../paymentDeductions";
 import CollectionList from "./CollectionList";
+import ArRecap from "./ArRecap";
 import AccountingModule from "./AccountingModule";
 import { usePaymentDialog, PAYMENT_METHODS } from "../components/PaymentDialog";
 
@@ -63,7 +64,7 @@ export default function FinanceView(props) {
   const COLOR = colorConfig || {};
 
   const [subTab, setSubTab] = useState("ar");
-  const [arView, setArView] = useState("list"); // Piutang: "list" = daftar piutang, "tagihan" = daftar tagihan untuk sales
+  const [arView, setArView] = useState("list"); // Piutang: "list" = daftar piutang, "rekap" = rekap per customer (cetak), "tagihan" = daftar tagihan untuk sales
   const [histView, setHistView] = useState("in"); // Riwayat Pembayaran: "in" = penerimaan, "out" = ke supplier
 
   // --- STATE FILTER PERIODE TANGGAL ---
@@ -292,7 +293,7 @@ export default function FinanceView(props) {
       {/* SUBTAB 1: PIUTANG (AR) */}
       {subTab === "ar" && (
         <div className="flex gap-1 mb-3 no-print">
-          {[["list", `Daftar Piutang (${invoiceARList.length})`], ["tagihan", "Daftar Tagihan (untuk Sales)"]].map(([id, label]) => (
+          {[["list", `Daftar Piutang (${invoiceARList.length})`], ["rekap", "Rekap per Customer"], ["tagihan", "Daftar Tagihan (untuk Sales)"]].map(([id, label]) => (
             <button key={id} onClick={() => setArView(id)} className="px-3 py-1 rounded-md text-xs font-medium cursor-pointer border"
               style={{ borderColor: COLOR.border, background: arView === id ? COLOR.primary : "transparent", color: arView === id ? "#fff" : COLOR.ink }}>{label}</button>
           ))}
@@ -502,6 +503,18 @@ export default function FinanceView(props) {
           disposals={disposals} returns={returns} pReturns={pReturns} sos={sos} customers={customers} suppliers={suppliers}
           invoiceProfit={invoiceProfit} invoiceDPAmount={invoiceDPAmount} invoiceReturnedAmount={invoiceReturnedAmount}
           findName={findName} fmtIDR={fmtIDR} fmtDate={fmtDate} todayISO={todayISO} notify={notify} uid={uid} COLOR={COLOR}
+        />
+      )}
+
+      {/* REKAP PIUTANG PER CUSTOMER (umur piutang, bisa dicetak) */}
+      {subTab === "ar" && arView === "rekap" && (
+        <ArRecap
+          rows={invoiceARList.map(({ inv, sisa }) => {
+            const so = (sos || []).find((x) => x.id === inv.soId);
+            const custId = inv.isDirect ? inv.customerId : so?.customerId;
+            return { inv, sisa, custId, custName: arCustName(inv) };
+          })}
+          today={todayISO()} fmtIDR={fmtIDR} fmtDate={fmtDate} COLOR={COLOR}
         />
       )}
 
