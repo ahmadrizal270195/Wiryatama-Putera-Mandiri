@@ -63,6 +63,7 @@ export default function FinanceView(props) {
   const COLOR = colorConfig || {};
 
   const [subTab, setSubTab] = useState("ar");
+  const [arView, setArView] = useState("list"); // Piutang: "list" = daftar piutang, "tagihan" = daftar tagihan untuk sales
   const [histView, setHistView] = useState("in"); // Riwayat Pembayaran: "in" = penerimaan, "out" = ke supplier
 
   // --- STATE FILTER PERIODE TANGGAL ---
@@ -217,7 +218,6 @@ export default function FinanceView(props) {
 
   const SUBNAV = [
     { id: "ar", label: `Piutang (${invoiceARList.length})` },
-    { id: "tagihan", label: "Daftar Tagihan" },
     { id: "ap", label: `Hutang (${pInvoiceAPList.length})` },
     { id: "history", label: `Riwayat Pembayaran (${filteredPaymentsIn.length + filteredPaymentsOut.length})` },
     { id: "expenses", label: `Biaya Operasional (${filteredExpenses.length})` },
@@ -288,6 +288,15 @@ export default function FinanceView(props) {
 
       {/* SUBTAB 1: PIUTANG (AR) */}
       {subTab === "ar" && (
+        <div className="flex gap-1 mb-3 no-print">
+          {[["list", `Daftar Piutang (${invoiceARList.length})`], ["tagihan", "Daftar Tagihan (untuk Sales)"]].map(([id, label]) => (
+            <button key={id} onClick={() => setArView(id)} className="px-3 py-1 rounded-md text-xs font-medium cursor-pointer border"
+              style={{ borderColor: COLOR.border, background: arView === id ? COLOR.primary : "transparent", color: arView === id ? "#fff" : COLOR.ink }}>{label}</button>
+          ))}
+        </div>
+      )}
+
+      {subTab === "ar" && arView === "list" && (
         <div>
           <SearchBar value={arSearch} onChange={setArSearch} placeholder="Cari no. faktur, no. SO, nama pelanggan, tanggal, atau nominal..." shown={arShown.length} total={invoiceARList.length} COLOR={COLOR} />
           <ResponsiveTable minWidth={750} colorConfig={COLOR}>
@@ -492,7 +501,7 @@ export default function FinanceView(props) {
       )}
 
       {/* DAFTAR TAGIHAN UNTUK SALES */}
-      {subTab === "tagihan" && (
+      {subTab === "ar" && arView === "tagihan" && (
         <CollectionList
           invoices={invoices} sos={sos} customers={customers} sisaOf={getInvoiceSisa}
           today={todayISO()} fmtIDR={fmtIDR} fmtDate={fmtDate} COLOR={COLOR}
