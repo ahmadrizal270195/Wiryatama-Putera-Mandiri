@@ -207,6 +207,9 @@ export default function FinanceView(props) {
     return matchQ(arSearch, [inv.noFaktur, arCustName(inv), so?.soNumber, fmtDate(inv.date), inv.date, sisa, fmtIDR(sisa)]);
   });
   const dpShown = dpOnlySOList.filter((so) => matchQ(arSearch, [so.soNumber, findName(customers, so.customerId), fmtDate(so.date), so.date]));
+  // Umur faktur (hari sejak tanggal faktur) & urutan: faktur terlama di atas
+  const umurHari = (d) => Math.max(0, Math.floor((new Date(todayISO()) - new Date(d)) / 86400000));
+  const byOldest = (a, b) => new Date(a.inv.date) - new Date(b.inv.date) || String(a.inv.noFaktur).localeCompare(String(b.inv.noFaktur));
   const apShown = pInvoiceAPList.filter(({ inv, sisa }) => {
     const po = (pos || []).find((x) => x.id === inv.poId);
     return matchQ(apSearch, [inv.noFaktur, findName(suppliers, inv.supplierId), po?.poNumber, fmtDate(inv.date), inv.date, sisa, fmtIDR(sisa)]);
@@ -302,13 +305,13 @@ export default function FinanceView(props) {
           <ResponsiveTable minWidth={750} colorConfig={COLOR}>
             <thead>
               <tr style={{ background: COLOR.primarySoft }}>
-                {["No. Faktur", "Pelanggan", "Total", "DP + Dibayar", "Sisa Piutang", "Tanggal Faktur", ""].map((h) => (
+                {["No. Faktur", "Pelanggan", "Total", "DP + Dibayar", "Sisa Piutang", "Tanggal Faktur", "Umur (hari)", ""].map((h) => (
                   <th key={h} className="text-left px-4 py-2 font-medium text-xs uppercase tracking-wide" style={{ color: COLOR.primary }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {arShown.map(({ inv, total, sisa }) => {
+              {[...arShown].sort(byOldest).map(({ inv, total, sisa }) => {
                 const so = (sos || []).find((x) => x.id === inv.soId);
                 const custName = inv.isDirect ? findName(customers, inv.customerId) : (so ? findName(customers, so.customerId) : "-");
                 return (
@@ -319,12 +322,13 @@ export default function FinanceView(props) {
                     <td className="px-4 py-2.5 tabular-nums" style={{ color: COLOR.good }}>{fmtIDR(total - sisa)}</td>
                     <td className="px-4 py-2.5 tabular-nums font-medium" style={{ color: COLOR.warn }}>{fmtIDR(sisa)}</td>
                     <td className="px-4 py-2.5 tabular-nums text-xs" style={{ color: COLOR.inkSoft }}>{fmtDate(inv.date)}</td>
+                    <td className="px-4 py-2.5 tabular-nums text-xs font-medium" style={{ color: umurHari(inv.date) > 30 ? COLOR.danger : COLOR.inkSoft }}>{umurHari(inv.date)} hari</td>
                     <td className="px-4 py-2.5 text-right"><button onClick={() => openPay("invoice", inv)} className="text-xs font-semibold cursor-pointer" style={{ color: COLOR.accent }}>Catat Pembayaran</button></td>
                   </tr>
                 );
               })}
-              {invoiceARList.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada piutang tersisa — semua Faktur Penjualan sudah lunas.</td></tr>}
-              {invoiceARList.length > 0 && arShown.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada piutang yang cocok dengan "{arSearch}".</td></tr>}
+              {invoiceARList.length === 0 && <tr><td colSpan={8} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada piutang tersisa — semua Faktur Penjualan sudah lunas.</td></tr>}
+              {invoiceARList.length > 0 && arShown.length === 0 && <tr><td colSpan={8} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada piutang yang cocok dengan "{arSearch}".</td></tr>}
             </tbody>
           </ResponsiveTable>
 
@@ -364,13 +368,13 @@ export default function FinanceView(props) {
         <ResponsiveTable minWidth={750} colorConfig={COLOR}>
           <thead>
             <tr style={{ background: COLOR.primarySoft }}>
-              {["No. Faktur Vendor", "Supplier", "Total Tagihan", "Sudah Dibayar", "Sisa Hutang", "Tanggal Faktur", ""].map((h) => (
+              {["No. Faktur Vendor", "Supplier", "Total Tagihan", "Sudah Dibayar", "Sisa Hutang", "Tanggal Faktur", "Umur (hari)", ""].map((h) => (
                 <th key={h} className="text-left px-4 py-2 font-medium text-xs uppercase tracking-wide" style={{ color: COLOR.primary }}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {apShown.map(({ inv, total, sisa }) => {
+            {[...apShown].sort(byOldest).map(({ inv, total, sisa }) => {
               const paid = typeof pInvoicePaidAmount === "function" ? pInvoicePaidAmount(inv.id) : 0;
               return (
                 <tr key={inv.id} style={{ borderTop: `1px solid ${COLOR.border}` }}>
@@ -380,12 +384,13 @@ export default function FinanceView(props) {
                   <td className="px-4 py-2.5 tabular-nums" style={{ color: COLOR.good }}>{fmtIDR(paid)}</td>
                   <td className="px-4 py-2.5 tabular-nums font-medium" style={{ color: COLOR.danger }}>{fmtIDR(sisa)}</td>
                   <td className="px-4 py-2.5 tabular-nums text-xs" style={{ color: COLOR.inkSoft }}>{fmtDate(inv.date)}</td>
+                    <td className="px-4 py-2.5 tabular-nums text-xs font-medium" style={{ color: umurHari(inv.date) > 30 ? COLOR.danger : COLOR.inkSoft }}>{umurHari(inv.date)} hari</td>
                   <td className="px-4 py-2.5 text-right"><button onClick={() => openPay("pInvoice", inv)} className="text-xs font-semibold cursor-pointer" style={{ color: COLOR.accent }}>Bayar Hutang</button></td>
                 </tr>
               );
             })}
-            {pInvoiceAPList.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada hutang tersisa — semua Faktur Pembelian sudah lunas.</td></tr>}
-            {pInvoiceAPList.length > 0 && apShown.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada hutang yang cocok dengan "{apSearch}".</td></tr>}
+            {pInvoiceAPList.length === 0 && <tr><td colSpan={8} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada hutang tersisa — semua Faktur Pembelian sudah lunas.</td></tr>}
+            {pInvoiceAPList.length > 0 && apShown.length === 0 && <tr><td colSpan={8} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada hutang yang cocok dengan "{apSearch}".</td></tr>}
           </tbody>
         </ResponsiveTable>
         </div>
