@@ -63,6 +63,7 @@ export default function FinanceView(props) {
   const COLOR = colorConfig || {};
 
   const [subTab, setSubTab] = useState("ar");
+  const [histView, setHistView] = useState("in"); // Riwayat Pembayaran: "in" = penerimaan, "out" = ke supplier
 
   // --- STATE FILTER PERIODE TANGGAL ---
   const [startDate, setStartDate] = useState(() => startOfMonthISO());
@@ -217,9 +218,8 @@ export default function FinanceView(props) {
   const SUBNAV = [
     { id: "ar", label: `Piutang (${invoiceARList.length})` },
     { id: "tagihan", label: "Daftar Tagihan" },
-    { id: "pay_in", label: `Penerimaan Pembayaran (${filteredPaymentsIn.length})` },
     { id: "ap", label: `Hutang (${pInvoiceAPList.length})` },
-    { id: "pay_out", label: `Pembayaran ke Supplier (${filteredPaymentsOut.length})` },
+    { id: "history", label: `Riwayat Pembayaran (${filteredPaymentsIn.length + filteredPaymentsOut.length})` },
     { id: "expenses", label: `Biaya Operasional (${filteredExpenses.length})` },
     { id: "akuntansi", label: "Akuntansi" },
   ];
@@ -250,7 +250,7 @@ export default function FinanceView(props) {
       </div>
 
       {/* COMPONENT FILTER PERIODE TANGGAL */}
-      {(subTab === "pay_in" || subTab === "pay_out" || subTab === "expenses") && (
+      {(subTab === "history" || subTab === "expenses") && (
         <Card className="mb-4 no-print !p-3">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
@@ -382,8 +382,18 @@ export default function FinanceView(props) {
         </div>
       )}
 
+      {/* RIWAYAT PEMBAYARAN: sub-tab Penerimaan / Ke Supplier */}
+      {subTab === "history" && (
+        <div className="flex gap-1 mb-3 no-print">
+          {[["in", `Penerimaan dari Pelanggan (${filteredPaymentsIn.length})`], ["out", `Pembayaran ke Supplier (${filteredPaymentsOut.length})`]].map(([id, label]) => (
+            <button key={id} onClick={() => setHistView(id)} className="px-3 py-1 rounded-md text-xs font-medium cursor-pointer border"
+              style={{ borderColor: COLOR.border, background: histView === id ? COLOR.primary : "transparent", color: histView === id ? "#fff" : COLOR.ink }}>{label}</button>
+          ))}
+        </div>
+      )}
+
       {/* PENERIMAAN PEMBAYARAN DARI PELANGGAN (DENGAN FILTER TANGGAL) */}
-      {subTab === "pay_in" && (
+      {subTab === "history" && histView === "in" && (
         <div>
           <div className="text-xs font-medium mb-2" style={{ color: COLOR.inkSoft }}>Pembayaran Masuk (Pelanggan / DP)</div>
           <ResponsiveTable minWidth={700} colorConfig={COLOR}>
@@ -431,7 +441,7 @@ export default function FinanceView(props) {
       )}
 
       {/* PEMBAYARAN KE SUPPLIER (DENGAN FILTER TANGGAL) */}
-      {subTab === "pay_out" && (
+      {subTab === "history" && histView === "out" && (
         <div>
           <div className="text-xs font-medium mb-2" style={{ color: COLOR.inkSoft }}>Pembayaran Keluar (Supplier / Faktur Pembelian)</div>
           <ResponsiveTable minWidth={700} colorConfig={COLOR}>
