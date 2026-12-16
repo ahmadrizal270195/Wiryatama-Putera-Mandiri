@@ -45,7 +45,6 @@ import { invoiceSoIds, invoiceHasSO } from "./invoiceLinks";
 import { saveListsAtomic } from "./storage";
 import { setAtomicCommitter, currentAtomicScope, queueAtomic } from "./atomicScope";
 import { setPaymentSettings, PAYMENT_GROUPS } from "./print";
-import SearchableSelect from "./components/SearchableSelect";
 import ActivityLogView from "./modules/ActivityLogModule";
 import { logActivity, logListChange, setActivityActor } from "./activityLog";
 import { todayISO, toLocalDateStr, startOfMonthISO, isThisMonth, fmtDate, daysUntil } from "./dateUtils";
@@ -1576,7 +1575,7 @@ const isQAOfficer = myClasses(qaOfficers, userEmail).length > 0;
 const canOpenQA = currentUserAccess.includes("qa") || isQAOfficer || isHardAdmin;
 // Boleh buka Finance & Laba Rugi: super admin, role Finance, atau yang dicentang akses modul Finance.
 const isFinanceOrAdmin = isHardAdmin || myRole === "finance" || currentUserAccess.includes("finance");
-const NAV = ALL_NAV.filter((n) => n.id === "ar_aging" || (n.id === "qa" ? canOpenQA : n.id === "activity" ? isHardAdmin : currentUserAccess.includes(n.id)));
+const NAV = ALL_NAV.filter((n) => (n.id === "qa" ? canOpenQA : n.id === "activity" ? isHardAdmin : currentUserAccess.includes(n.id)));
 // Identitas pencatat untuk Log Aktivitas
 setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHardAdmin ? "Super Admin" : (currentUser?.role || "") });
 
@@ -1833,10 +1832,6 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       margin: 0 !important;
       max-height: none !important;
       overflow: visible !important;
-    }
-    /* Saat cetak, paksa semua detail invoice aging tampil */
-    .aging-invoice-detail {
-      display: table-row !important;
     }
   }
 `}</style>
@@ -3025,12 +3020,6 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
   const [end, setEnd] = useState(todayISO());
 
 
-  // State Khusus Filter AR Aging
-  const [agingCust, setAgingCust] = useState("ALL");
-  const [agingBucket, setAgingBucket] = useState("ALL");
-  const [agingSearch, setAgingSearch] = useState("");
-  const [expandedAgingCusts, setExpandedAgingCusts] = useState(new Set());
-
   function inRange(dateStr) { return dateStr >= start && dateStr <= end; }
 
   // 1. FILTER FAKTUR PEMBELIAN PERIODE
@@ -3073,103 +3062,6 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
   }, [filteredInvoices, sos, customers, invoiceTotal]);
 
   const costOf = useMemo(() => makeCostResolver(batches, pInvoices, pReceipts, pos), [batches, pInvoices, pReceipts, pos]);
-
-  // 3. KALKULASI AR AGING (UMUR PIUTANG)
-  const agingData = useMemo(() => {
-    const today = new Date(todayISO());
-
-    const raw = (invoices || []).map((inv) => {
-      const paid = (paymentsIn || [])
-        .filter((p) => p.invoiceId === inv.id)
-        .reduce((s, p) => s + settledAmount(p), 0);
-      // DP dari SO juga mengurangi piutang (sebelumnya nggak dihitung, jadi beda sama menu Finance)
-      const dpUsed = typeof invoiceDPAmount === "function" ? invoiceDPAmount(inv) : 0;
-
-      const ret = (returns || [])
-        .filter((r) => r.invoiceId === inv.id)
-        .reduce((s, r) => s + (r.items || []).reduce((sub, it) => sub + (it.qty * it.unitPrice), 0), 0);
-
-      const total = inv.totalAmount || inv.total || invoiceTotal(inv);
-      const sisaHutang = sisaTagihan(total - paid - ret - dpUsed);
-
-      const invDate = new Date(inv.date || todayISO());
-      const diffDays = Math.floor((today - invDate) / (1000 * 60 * 60 * 24));
-
-      let bucket = "current";
-      if (diffDays > 90) bucket = "over90";
-      else if (diffDays > 60) bucket = "61-90";
-      else if (diffDays > 30) bucket = "31-60";
-
-      return {
-        ...inv,
-        sisaHutang,
-        ageDays: Math.max(0, diffDays),
-        bucket
-      };
-    }).filter((x) => x.sisaHutang > 0);
-
-    return raw.filter((item) => {
-      const custName = findName(customers, item.customerId).toLowerCase();
-      const invNum = (item.noFaktur || "").toLowerCase();
-      const q = agingSearch.toLowerCase();
-
-      const matchSearch = invNum.includes(q) || custName.includes(q);
-      const matchCust = agingCust === "ALL" || item.customerId === agingCust;
-      const matchBucket = agingBucket === "ALL" || item.bucket === agingBucket;
-
-      return matchSearch && matchCust && matchBucket;
-    });
-  }, [invoices, paymentsIn, returns, customers, agingCust, agingBucket, agingSearch, findName, invoiceTotal, invoiceDPAmount]);
-
-  const totalARAging = agingData.reduce((s, i) => s + i.sisaHutang, 0);
-
-  // Group per pelanggan untuk tampilan akumulasi (accordion)
-  const agingByCustomer = useMemo(() => {
-    const map = {};
-    agingData.forEach((item) => {
-      const cid = item.customerId || "__unknown__";
-      if (!map[cid]) {
-        map[cid] = {
-          customerId: cid,
-          customerName: findName(customers, cid),
-          totalSisa: 0,
-          invoices: [],
-          // bucket terburuk untuk badge summary
-          worstBucket: "current",
-        };
-      }
-      map[cid].totalSisa += item.sisaHutang;
-      map[cid].invoices.push(item);
-      // tentukan bucket terburuk
-      const bucketOrder = { current: 0, "31-60": 1, "61-90": 2, over90: 3 };
-      if ((bucketOrder[item.bucket] ?? 0) > (bucketOrder[map[cid].worstBucket] ?? 0)) {
-        map[cid].worstBucket = item.bucket;
-      }
-    });
-    return Object.values(map).sort((a, b) => b.totalSisa - a.totalSisa);
-  }, [agingData, customers, findName]);
-
-
-  const exportAgingCSV = () => {
-    const headers = ["No. Faktur", "Pelanggan", "Tanggal Faktur", "Umur (Hari)", "Status Aging", "Sisa Piutang"];
-    const rows = agingData.map((d) => [
-      d.noFaktur,
-      `"${findName(customers, d.customerId)}"`,
-      fmtDate(d.date),
-      d.ageDays,
-      d.bucket === "current" ? "0-30 Hari" : d.bucket === "31-60" ? "31-60 Hari" : d.bucket === "61-90" ? "61-90 Hari" : "> 90 Hari",
-      d.sisaHutang
-    ]);
-
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Laporan_Umur_Piutang_${todayISO()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
 
   // 4a. RINCIAN LABA KOTOR PER FAKTUR (harga jual vs HPP)
   // Rumusnya di computeInvoiceProfit (satu sumber buat Laporan Penjualan, Laba Rugi & Dashboard).
@@ -3273,11 +3165,10 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
   const purchaseTotal = allPurchaseDocs.reduce((s, x) => s + x.total, 0);
   const salesTotal = allSalesDocs.reduce((s, x) => s + x.total, 0);
 
-  // DAFTAR SUB-TAB LAPORAN (Termasuk AR Aging)
+  // DAFTAR SUB-TAB LAPORAN (umur piutang pindah ke Finance > Piutang > Rekap per Customer)
   const SUBNAV = [
     { id: "sales", label: "Penjualan" },
     { id: "purchases", label: "Pembelian" },
-    { id: "ar_aging", label: "Umur Piutang" },
     { id: "pelunasan", label: "Pelunasan" },
     ...(isSuperAdminOrFinance ? [{ id: "nilai_stok", label: "Nilai Stok" }] : []),
     ...(isSuperAdminOrFinance ? [{ id: "ppn", label: "PPN Keluaran" }] : []),
@@ -3289,15 +3180,13 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
       <Eyebrow>Laporan Operasional & Keuangan</Eyebrow>
       <h2 className="text-xl font-semibold mb-4" style={{ color: APP_COLOR.ink }}>Laporan Per Periode</h2>
 
-      {subTab !== "ar_aging" && (
-        <div className="flex flex-wrap items-end gap-x-3 gap-y-0 mb-5 p-3 bg-white rounded-xl border no-print" style={{ borderColor: APP_COLOR.border }}>
-          <Field label="Dari Tanggal"><TextInput type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-          <Field label="Sampai Tanggal"><TextInput type="date" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
-          <div className="pb-3 text-xs tabular-nums text-emerald-800 font-semibold w-full sm:w-auto">
-            Periode: {fmtDate(start)} s/d {fmtDate(end)}
-          </div>
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-0 mb-5 p-3 bg-white rounded-xl border no-print" style={{ borderColor: APP_COLOR.border }}>
+        <Field label="Dari Tanggal"><TextInput type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+        <Field label="Sampai Tanggal"><TextInput type="date" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+        <div className="pb-3 text-xs tabular-nums text-emerald-800 font-semibold w-full sm:w-auto">
+          Periode: {fmtDate(start)} s/d {fmtDate(end)}
         </div>
-      )}
+      </div>
 
       <div className="flex gap-1 mb-4 p-1 rounded-lg w-fit flex-wrap no-print" style={{ background: APP_COLOR.primarySoft }}>
         {SUBNAV.map((s) => (
@@ -3311,171 +3200,6 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
           </button>
         ))}
       </div>
-
-      {/* TAB 1: LAPORAN UMUR PIUTANG (AR AGING) */}
-      {subTab === "ar_aging" && (
-        <div className="space-y-4">
-          <Card className="no-print">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Field label="Cari Faktur / Pelanggan">
-                <TextInput
-                  placeholder="No. Faktur / Nama Pelanggan..."
-                  value={agingSearch}
-                  onChange={(e) => setAgingSearch(e.target.value)}
-                />
-              </Field>
-
-              <Field label="Filter Pelanggan">
-                <SearchableSelect value={agingCust} onChange={setAgingCust} placeholder="Semua Pelanggan"
-                  pinnedOptions={[{ value: "ALL", label: "Semua Pelanggan" }]}
-                  options={(customers || []).map((c) => ({ value: c.id, label: c.name, sublabel: [c.type, c.address].filter(Boolean).join(" · ") }))} />
-              </Field>
-
-              <Field label="Filter Umur Piutang">
-                <Select value={agingBucket} onChange={(e) => setAgingBucket(e.target.value)}>
-                  <option value="ALL">Semua Umur</option>
-                  <option value="current">0 - 30 Hari (Lancar)</option>
-                  <option value="31-60">31 - 60 Hari</option>
-                  <option value="61-90">61 - 90 Hari</option>
-                  <option value="over90">&gt; 90 Hari (Perhatian)</option>
-                </Select>
-              </Field>
-            </div>
-
-            <div className="flex justify-between items-center mt-4 pt-3 border-t" style={{ borderColor: APP_COLOR.border }}>
-              <div className="text-sm font-semibold" style={{ color: APP_COLOR.ink }}>
-                Total Piutang Terfilter: <span className="tabular-nums text-emerald-700">{fmtIDR(totalARAging)}</span>
-              </div>
-              <div className="flex gap-2">
-                <Button onClick={exportAgingCSV} variant="ghost">
-                  <Download size={15} /> Export CSV
-                </Button>
-                <Button onClick={() => window.print()}>
-                  <Printer size={15} /> Cetak Laporan
-                </Button>
-              </div>
-            </div>
-          </Card>
-
-          <Card className="!p-0 overflow-hidden printable-area">
-            <style>{`
-              @media print {
-                .aging-invoice-detail { display: table-row !important; }
-                .aging-toggle-btn { display: none !important; }
-              }
-            `}</style>
-            <table className="w-full text-sm">
-              <thead>
-                <tr style={{ background: APP_COLOR.primarySoft }}>
-                  {/* kolom chevron / expand */}
-                  <th className="w-8 px-2 py-2" />
-                  <th className="text-left px-4 py-2 text-xs uppercase" style={{ color: APP_COLOR.primary }}>Pelanggan</th>
-                  <th className="text-center px-4 py-2 text-xs uppercase" style={{ color: APP_COLOR.primary }}>Jml. Faktur</th>
-                  <th className="text-left px-4 py-2 text-xs uppercase" style={{ color: APP_COLOR.primary }}>Status Aging</th>
-                  <th className="text-right px-4 py-2 text-xs uppercase" style={{ color: APP_COLOR.primary }}>Total Piutang</th>
-                </tr>
-              </thead>
-              <tbody>
-                {agingByCustomer.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="text-center py-8 text-sm" style={{ color: APP_COLOR.inkSoft }}>
-                      Tidak ada piutang yang sesuai dengan filter.
-                    </td>
-                  </tr>
-                )}
-                {agingByCustomer.map((grp) => {
-                  const isOpen = expandedAgingCusts.has(grp.customerId);
-                  const toggleOpen = () =>
-                    setExpandedAgingCusts((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(grp.customerId)) next.delete(grp.customerId);
-                      else next.add(grp.customerId);
-                      return next;
-                    });
-                  const bucketLabel = (b) =>
-                    b === "current" ? "0-30 Hari" : b === "31-60" ? "31-60 Hari" : b === "61-90" ? "61-90 Hari" : "> 90 Hari";
-                  const bucketTone = (b) =>
-                    b === "current" ? "good" : b === "over90" ? "danger" : "warn";
-
-                  return [
-                    /* ── BARIS SUMMARY CUSTOMER ── */
-                    <tr
-                      key={`cust-${grp.customerId}`}
-                      onClick={toggleOpen}
-                      className="cursor-pointer transition-colors"
-                      style={{
-                        borderTop: `1px solid ${APP_COLOR.border}`,
-                        background: isOpen ? APP_COLOR.primarySoft : undefined,
-                      }}
-                      onMouseEnter={(e) => { if (!isOpen) e.currentTarget.style.background = "#f8fafc"; }}
-                      onMouseLeave={(e) => { if (!isOpen) e.currentTarget.style.background = ""; }}
-                    >
-                      <td className="px-2 py-3 text-center select-none aging-toggle-btn" style={{ color: APP_COLOR.primary }}>
-                        <span
-                          style={{
-                            display: "inline-block",
-                            transform: isOpen ? "rotate(90deg)" : "rotate(0deg)",
-                            transition: "transform 0.18s",
-                            fontSize: 12,
-                            fontWeight: 700,
-                          }}
-                        >▶</span>
-                      </td>
-                      <td className="px-4 py-3 font-semibold" style={{ color: APP_COLOR.ink }}>
-                        {grp.customerName}
-                      </td>
-                      <td className="px-4 py-3 text-center tabular-nums text-xs font-medium" style={{ color: APP_COLOR.inkSoft }}>
-                        {grp.invoices.length} faktur
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge tone={bucketTone(grp.worstBucket)}>
-                          {bucketLabel(grp.worstBucket)}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 tabular-nums text-right font-bold text-base" style={{ color: APP_COLOR.ink }}>
-                        {fmtIDR(grp.totalSisa)}
-                      </td>
-                    </tr>,
-
-                    /* ── BARIS DETAIL INVOICE (accordion expand) ── */
-                    ...grp.invoices.map((item) => (
-                      <tr
-                        key={`inv-${item.id}`}
-                        className="aging-invoice-detail"
-                        style={{ borderTop: `1px solid ${APP_COLOR.border}`, background: APP_COLOR.cardSoft, display: isOpen ? "table-row" : "none" }}
-                      >
-                        {/* indent spacer */}
-                        <td />
-                        <td className="px-4 py-2" colSpan={4}>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                            <span className="tabular-nums font-semibold w-36" style={{ color: APP_COLOR.primary }}>
-                              {item.noFaktur}
-                            </span>
-                            <span className="tabular-nums w-28" style={{ color: APP_COLOR.inkSoft }}>
-                              {fmtDate(item.date)}
-                            </span>
-                            <span className="tabular-nums w-20" style={{ color: APP_COLOR.ink }}>
-                              {item.ageDays} hari
-                            </span>
-                            <span className="w-24">
-                              <Badge tone={bucketTone(item.bucket)}>
-                                {bucketLabel(item.bucket)}
-                              </Badge>
-                            </span>
-                            <span className="tabular-nums font-bold ml-auto" style={{ color: APP_COLOR.ink }}>
-                              {fmtIDR(item.sisaHutang)}
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
-                    )),
-                  ];
-                })}
-              </tbody>
-            </table>
-          </Card>
-        </div>
-      )}
 
       {/* TAB 2: LAPORAN LABA RUGI */}
       {subTab === "pnl" && isSuperAdminOrFinance && (
