@@ -2788,6 +2788,8 @@ function PurchaseReportTab({ start, end, purchaseTotal, allPurchaseDocs, product
   const [expanded, setExpanded] = useState(new Set());
   const [expandedProd, setExpandedProd] = useState(new Set());
   const [prodSearch, setProdSearch] = useState("");
+  // Tampilan: "produk" = pembelian per produk, "faktur" = pembelian per faktur (sama seperti tab Penjualan)
+  const [view, setView] = useState("produk");
   const toggle = (id) => setExpanded((prev) => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
   const toggleProd = (id) => setExpandedProd((prev) => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
   const productOf = (pid) => (products || []).find((x) => x.id === pid);
@@ -2818,6 +2820,11 @@ function PurchaseReportTab({ start, end, purchaseTotal, allPurchaseDocs, product
     .sort((a, b) => b[1].value - a[1].value);
   const allProdOpen = prodRows.length > 0 && prodRows.every(([pid]) => expandedProd.has(pid));
   const allInvOpen = allPurchaseDocs.length > 0 && allPurchaseDocs.every((d) => expanded.has(d.id));
+  const allOpen = view === "faktur" ? allInvOpen : allProdOpen;
+  const toggleAll = () => {
+    if (view === "faktur") setExpanded(allInvOpen ? new Set() : new Set(allPurchaseDocs.map((d) => d.id)));
+    else setExpandedProd(allProdOpen ? new Set() : new Set(prodRows.map(([pid]) => pid)));
+  };
 
   const th = "text-left px-3 py-2 text-xs uppercase tracking-wide whitespace-nowrap";
   const thR = "text-right px-3 py-2 text-xs uppercase tracking-wide whitespace-nowrap";
@@ -2827,12 +2834,21 @@ function PurchaseReportTab({ start, end, purchaseTotal, allPurchaseDocs, product
     <div className="printable-area">
       <style>{REPORT_PRINT_STYLE}</style>
 
-      <div className="flex justify-end gap-2 mb-2 no-print">
-        <Button onClick={() => window.print()} variant="ghost" className="text-xs"><Printer size={14} /> Cetak Laporan</Button>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 no-print">
+        <div className="flex gap-1 p-1 rounded-lg w-fit" style={{ background: APP_COLOR.primarySoft }}>
+          {[["produk", "Pembelian per Produk"], ["faktur", "Pembelian per Faktur"]].map(([id, label]) => (
+            <button key={id} onClick={() => setView(id)} className="px-3 py-1.5 rounded-md text-sm font-medium cursor-pointer"
+              style={{ background: view === id ? APP_COLOR.primary : "transparent", color: view === id ? "#fff" : APP_COLOR.primary }}>{label}</button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={toggleAll} variant="ghost" className="text-xs">{allOpen ? "Tutup Semua" : "Buka Semua"}</Button>
+          <Button onClick={() => window.print()} variant="ghost" className="text-xs"><Printer size={14} /> Cetak Laporan</Button>
+        </div>
       </div>
       <div className="border-b pb-3 mb-4 text-center">
         <div className="text-base font-bold uppercase tracking-wide" style={{ color: APP_COLOR.ink }}>{companyName || "PT WIRYATAMA PUTERA MANDIRI"}</div>
-        <h3 className="font-bold text-sm uppercase" style={{ color: APP_COLOR.primary }}>Laporan Pembelian</h3>
+        <h3 className="font-bold text-sm uppercase" style={{ color: APP_COLOR.primary }}>Laporan Pembelian · {view === "produk" ? "Per Produk" : "Per Faktur"}</h3>
         <p className="text-xs text-gray-500">Periode: {fmtDate(start)} s/d {fmtDate(end)}</p>
       </div>
 
@@ -2841,11 +2857,11 @@ function PurchaseReportTab({ start, end, purchaseTotal, allPurchaseDocs, product
         <div className="text-xl tabular-nums font-semibold" style={{ color: APP_COLOR.ink }}>{fmtIDR(purchaseTotal)}</div>
       </Card>
 
+      {view === "produk" && (<>
       <div className="flex flex-wrap items-end justify-between gap-2 mb-2">
         <div className="text-xs font-medium" style={{ color: APP_COLOR.inkSoft }}>Rekap Produk Difakturkan (klik produk buat lihat faktur pembelian asalnya)</div>
         <div className="flex gap-2 no-print">
           <TextInput placeholder="Cari produk..." value={prodSearch} onChange={(e) => setProdSearch(e.target.value)} />
-          <Button onClick={() => setExpandedProd(allProdOpen ? new Set() : new Set(prodRows.map(([pid]) => pid)))} variant="ghost" className="text-xs whitespace-nowrap">{allProdOpen ? "Tutup Semua" : "Buka Semua"}</Button>
         </div>
       </div>
       <Card className="!p-0 mb-5">
@@ -2932,10 +2948,10 @@ function PurchaseReportTab({ start, end, purchaseTotal, allPurchaseDocs, product
         </div>
       </Card>
 
-      <div className="flex items-end justify-between gap-2 mb-2">
-        <div className="text-xs font-medium" style={{ color: APP_COLOR.inkSoft }}>Daftar Faktur Pembelian</div>
-        <Button onClick={() => setExpanded(allInvOpen ? new Set() : new Set(allPurchaseDocs.map((d) => d.id)))} variant="ghost" className="text-xs no-print">{allInvOpen ? "Tutup Semua" : "Buka Semua"}</Button>
-      </div>
+      </>)}
+
+      {view === "faktur" && (<>
+      <div className="text-xs font-medium mb-2" style={{ color: APP_COLOR.inkSoft }}>Pembelian per Faktur (klik baris buat lihat rincian produknya)</div>
       <Card className="!p-0">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -3003,6 +3019,7 @@ function PurchaseReportTab({ start, end, purchaseTotal, allPurchaseDocs, product
           </table>
         </div>
       </Card>
+      </>)}
     </div>
   );
 }
