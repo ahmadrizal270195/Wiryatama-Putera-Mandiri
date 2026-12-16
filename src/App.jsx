@@ -31,6 +31,7 @@ import SalesView from "./modules/SalesModule";
 import FinanceView from "./modules/FinanceModule";
 import QAView from "./modules/QAModule";
 import PelunasanReport from "./modules/PelunasanReport";
+import InstansiFixPanel from "./modules/InstansiFixPanel";
 import PPNReport from "./modules/PPNReport";
 import StockValueReport from "./modules/StockValueReport";
 
@@ -2247,6 +2248,10 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
               notify={notify} refreshAll={refreshAll} users={users} 
               saveUsers={persist.users} currentUserEmail={userEmail} isSuperAdminUser={isHardAdmin}
               isDarkMode={isDarkMode} onThemeChange={setThemeMode}
+              koreksiProps={{
+                invoices, sos, customers, paymentsIn, savePaymentsIn: persist.paymentsIn, saveCustomers: persist.customers,
+                invoiceSisa, invoiceReturnedAmount, findName, fmtIDR, fmtDate, todayISO, uid,
+              }}
             />
           ) : <AccessDenied />
         )}
@@ -3741,7 +3746,7 @@ function PaymentAccountsSettings({ notify }) {
   );
 }
 
-function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, isSuperAdminUser = false, isDarkMode = false, onThemeChange }) {
+function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, isSuperAdminUser = false, isDarkMode = false, onThemeChange, koreksiProps }) {
   const PC = getCOLOR(isDarkMode); // warna panel preferensi, ikut mode terang/gelap
   // Cek apakah user yang sedang login adalah Super Admin / Finance
   const isSuperAdmin = isSuperAdminUser || (typeof ADMIN_FINANCE_EMAILS !== "undefined" && ADMIN_FINANCE_EMAILS.includes((currentUserEmail || "").toLowerCase()));
@@ -4074,6 +4079,7 @@ function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, 
     { id: "finance", label: "Pajak & Rekening Bank" },
     { id: "users", label: "Pengguna & Hak Akses" },
     { id: "backup", label: "Master Preferences" },
+    { id: "koreksi", label: "Koreksi Data" },
   ] : [
     { id: "users", label: "Profil Saya & Keamanan" },
   ];
@@ -4330,6 +4336,13 @@ function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, 
       )}
 
       {/* TAB 4: BACKUP & RESTORE (SUPER ADMIN) */}
+      {subTab === "koreksi" && isSuperAdmin && koreksiProps && (
+        <div>
+          <div className="text-xs mb-3" style={{ color: PC.inkSoft }}>Alat perbaikan data lama. Dipakai sekali setelah fitur potongan pajak instansi ada; pindahan dari menu Finance.</div>
+          <InstansiFixPanel {...koreksiProps} notify={notify} COLOR={PC} />
+        </div>
+      )}
+
       {subTab === "backup" && isSuperAdmin && (
         <div className="space-y-4">
           {/* PREFERENSI SISTEM & KEAMANAN DATA (gaya WHISys) */}

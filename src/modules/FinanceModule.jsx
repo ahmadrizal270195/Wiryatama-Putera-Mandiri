@@ -6,7 +6,6 @@ import { computeBill, sisaTagihan } from "../billing";
 import { invoiceSoIds, invoiceHasSO } from "../invoiceLinks";
 import { startOfMonthISO, startOfLastMonthISO, endOfLastMonthISO } from "../dateUtils";
 import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, cleanPotongan, isTaxCollector, potonganLabel, lainBase, belowCollectionThreshold } from "../paymentDeductions";
-import InstansiFixPanel from "./InstansiFixPanel";
 import CollectionList from "./CollectionList";
 import AccountingModule from "./AccountingModule";
 import { usePaymentDialog, PAYMENT_METHODS } from "../components/PaymentDialog";
@@ -218,10 +217,10 @@ export default function FinanceView(props) {
   const SUBNAV = [
     { id: "ar", label: `Piutang (${invoiceARList.length})` },
     { id: "tagihan", label: "Daftar Tagihan" },
+    { id: "pay_in", label: `Penerimaan Pembayaran (${filteredPaymentsIn.length})` },
     { id: "ap", label: `Hutang (${pInvoiceAPList.length})` },
-    { id: "history", label: `Riwayat Pembayaran (${filteredPaymentsIn.length + filteredPaymentsOut.length})` },
+    { id: "pay_out", label: `Pembayaran ke Supplier (${filteredPaymentsOut.length})` },
     { id: "expenses", label: `Biaya Operasional (${filteredExpenses.length})` },
-    { id: "instansi", label: "Koreksi Instansi" },
     { id: "akuntansi", label: "Akuntansi" },
   ];
 
@@ -251,7 +250,7 @@ export default function FinanceView(props) {
       </div>
 
       {/* COMPONENT FILTER PERIODE TANGGAL */}
-      {(subTab === "history" || subTab === "expenses") && (
+      {(subTab === "pay_in" || subTab === "pay_out" || subTab === "expenses") && (
         <Card className="mb-4 no-print !p-3">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
@@ -383,8 +382,8 @@ export default function FinanceView(props) {
         </div>
       )}
 
-      {/* SUBTAB 3: RIWAYAT PEMBAYARAN (DENGAN FILTER TANGGAL) */}
-      {subTab === "history" && (
+      {/* PENERIMAAN PEMBAYARAN DARI PELANGGAN (DENGAN FILTER TANGGAL) */}
+      {subTab === "pay_in" && (
         <div>
           <div className="text-xs font-medium mb-2" style={{ color: COLOR.inkSoft }}>Pembayaran Masuk (Pelanggan / DP)</div>
           <ResponsiveTable minWidth={700} colorConfig={COLOR}>
@@ -428,8 +427,13 @@ export default function FinanceView(props) {
               {filteredPaymentsIn.length === 0 && <tr><td colSpan={8} className="text-center py-6 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada pembayaran masuk pada periode ini.</td></tr>}
             </tbody>
           </ResponsiveTable>
+        </div>
+      )}
 
-          <div className="text-xs font-medium mb-2 mt-6" style={{ color: COLOR.inkSoft }}>Pembayaran Keluar (Supplier / Faktur Pembelian)</div>
+      {/* PEMBAYARAN KE SUPPLIER (DENGAN FILTER TANGGAL) */}
+      {subTab === "pay_out" && (
+        <div>
+          <div className="text-xs font-medium mb-2" style={{ color: COLOR.inkSoft }}>Pembayaran Keluar (Supplier / Faktur Pembelian)</div>
           <ResponsiveTable minWidth={700} colorConfig={COLOR}>
             <thead>
               <tr style={{ background: COLOR.primarySoft }}>
@@ -482,15 +486,6 @@ export default function FinanceView(props) {
         <CollectionList
           invoices={invoices} sos={sos} customers={customers} sisaOf={getInvoiceSisa}
           today={todayISO()} fmtIDR={fmtIDR} fmtDate={fmtDate} COLOR={COLOR}
-        />
-      )}
-
-      {/* KOREKSI TRANSAKSI INSTANSI LAMA (PPN dipungut & PPh 22) */}
-      {subTab === "instansi" && (
-        <InstansiFixPanel
-          invoices={invoices} sos={sos} customers={customers} paymentsIn={paymentsIn} savePaymentsIn={savePaymentsIn} saveCustomers={saveCustomers}
-          invoiceSisa={getInvoiceSisa} invoiceReturnedAmount={invoiceReturnedAmount}
-          findName={findName} fmtIDR={fmtIDR} fmtDate={fmtDate} notify={notify} uid={uid} todayISO={todayISO} COLOR={COLOR}
         />
       )}
 
