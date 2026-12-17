@@ -30,7 +30,6 @@ import PurchasesView from "./modules/PurchasesModule";
 import SalesView from "./modules/SalesModule";
 import FinanceView from "./modules/FinanceModule";
 import QAView from "./modules/QAModule";
-import PelunasanReport from "./modules/PelunasanReport";
 import InstansiFixPanel from "./modules/InstansiFixPanel";
 import PPNReport from "./modules/PPNReport";
 import StockValueReport from "./modules/StockValueReport";
@@ -2171,7 +2170,8 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
         paymentsOut, paymentsIn, expenses, findName, notify,
         arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth,
         invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, invoiceSisa,
-        pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, calcTax, disposals, invoiceProfit
+        pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa, calcTax, disposals, invoiceProfit,
+        companyName: (companyProfile || COMPANY_PROFILE)?.name, reportPrintStyle: REPORT_PRINT_STYLE
       }}
       savePaymentsOut={persist.paymentsOut} 
       savePaymentsIn={persist.paymentsIn} 
@@ -2454,7 +2454,7 @@ const HPP_ISSUE_HELP = {
   dipulihkan: "Batch aslinya sudah hilang / modalnya 0, harga modal diambil dari Faktur Pembelian / BPB dengan batch yang sama. Ini info aja, HPP-nya udah keisi.",
 };
 
-function SalesReportTab({ start, end, salesTotal, allSalesDocs, products, COLOR: APP_COLOR, fmtDate, fmtIDR, profitById = {}, showHpp = false, pnlData, companyName }) {
+function SalesReportTab({ start, end, salesTotal, allSalesDocs, products, COLOR: APP_COLOR, fmtDate, fmtIDR, profitById = {}, showHpp = false, pnlData, companyName, ppnView = null }) {
   const [expanded, setExpanded] = useState(new Set());
   const toggle = (id) => setExpanded((prev) => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
   const pct = (part, whole) => (whole > 0 ? ((part / whole) * 100).toFixed(1) + "%" : "-");
@@ -2503,21 +2503,25 @@ function SalesReportTab({ start, end, salesTotal, allSalesDocs, products, COLOR:
   const colCount = 1 + mainCols.length + 1 + (showHpp ? 4 : 0);
 
   return (
-    <div className="printable-area">
+    <div className={view === "ppn" ? "" : "printable-area"}>
       <style>{REPORT_PRINT_STYLE}</style>
 
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2 no-print">
         <div className="flex gap-1 p-1 rounded-lg w-fit" style={{ background: APP_COLOR.primarySoft }}>
-          {[["produk", "Penjualan per Produk"], ["faktur", "Penjualan per Faktur"]].map(([id, label]) => (
+          {[["produk", "Penjualan per Produk"], ["faktur", "Penjualan per Faktur"], ...(ppnView ? [["ppn", "PPN Keluaran"]] : [])].map(([id, label]) => (
             <button key={id} onClick={() => setView(id)} className="px-3 py-1.5 rounded-md text-sm font-medium cursor-pointer"
               style={{ background: view === id ? APP_COLOR.primary : "transparent", color: view === id ? "#fff" : APP_COLOR.primary }}>{label}</button>
           ))}
         </div>
-        <div className="flex gap-2">
-          <Button onClick={toggleAll} variant="ghost" className="text-xs">{allOpen ? "Tutup Semua" : "Buka Semua"}</Button>
-          <Button onClick={() => window.print()} variant="ghost" className="text-xs"><Printer size={14} /> Cetak Laporan</Button>
-        </div>
+        {view !== "ppn" && (
+          <div className="flex gap-2">
+            <Button onClick={toggleAll} variant="ghost" className="text-xs">{allOpen ? "Tutup Semua" : "Buka Semua"}</Button>
+            <Button onClick={() => window.print()} variant="ghost" className="text-xs"><Printer size={14} /> Cetak Laporan</Button>
+          </div>
+        )}
       </div>
+
+      {view === "ppn" && ppnView ? ppnView : (<>
       <div className="border-b pb-3 mb-4 text-center">
         <div className="text-base font-bold uppercase tracking-wide" style={{ color: APP_COLOR.ink }}>{companyName || "PT WIRYATAMA PUTERA MANDIRI"}</div>
         <h3 className="font-bold text-sm uppercase" style={{ color: APP_COLOR.primary }}>{showHpp ? "Laporan Penjualan & Laba Kotor" : "Laporan Penjualan"} · {view === "produk" ? "Per Produk" : "Per Faktur"}</h3>
@@ -2779,6 +2783,7 @@ function SalesReportTab({ start, end, salesTotal, allSalesDocs, products, COLOR:
           </table>
         </div>
       </Card>
+      </>)}
       </>)}
     </div>
   );
@@ -3186,9 +3191,7 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
   const SUBNAV = [
     { id: "sales", label: "Penjualan" },
     { id: "purchases", label: "Pembelian" },
-    { id: "pelunasan", label: "Pelunasan" },
     ...(isSuperAdminOrFinance ? [{ id: "nilai_stok", label: "Nilai Stok" }] : []),
-    ...(isSuperAdminOrFinance ? [{ id: "ppn", label: "PPN Keluaran" }] : []),
     ...(isSuperAdminOrFinance ? [{ id: "pnl", label: "Laba Rugi (P&L)" }] : []),
   ];
 
@@ -3312,6 +3315,13 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
           products={products} COLOR={APP_COLOR} fmtDate={fmtDate} fmtIDR={fmtIDR}
           profitById={profitById} showHpp={isSuperAdminOrFinance} pnlData={pnlData}
           companyName={(company || COMPANY_PROFILE)?.name}
+          ppnView={isSuperAdminOrFinance ? (
+            <PPNReport
+              start={start} end={end} invoices={invoices} sos={sos} customers={customers} paymentsIn={paymentsIn}
+              invoiceReturnedAmount={invoiceReturnedAmount} findName={findName} fmtDate={fmtDate} fmtIDR={fmtIDR}
+              COLOR={APP_COLOR} companyName={(company || COMPANY_PROFILE)?.name} printStyle={REPORT_PRINT_STYLE}
+            />
+          ) : null}
         />
       )}
 
@@ -3320,28 +3330,6 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
         <StockValueReport
           products={products} batches={batches} suppliers={suppliers} findName={findName}
           fmtDate={fmtDate} fmtIDR={fmtIDR} COLOR={APP_COLOR}
-        />
-      )}
-
-      {/* TAB: REKAP PPN KELUARAN (disetor sendiri vs dipungut pemungut) */}
-      {subTab === "ppn" && isSuperAdminOrFinance && (
-        <PPNReport
-          start={start} end={end} invoices={invoices} sos={sos} customers={customers} paymentsIn={paymentsIn}
-          invoiceReturnedAmount={invoiceReturnedAmount} findName={findName} fmtDate={fmtDate} fmtIDR={fmtIDR}
-          COLOR={APP_COLOR} companyName={(company || COMPANY_PROFILE)?.name} printStyle={REPORT_PRINT_STYLE}
-        />
-      )}
-
-      {/* TAB: LAPORAN PELUNASAN (faktur lunas per tanggal pelunasan) */}
-      {subTab === "pelunasan" && (
-        <PelunasanReport
-          start={start} end={end} canSeePurchase={isSuperAdminOrFinance}
-          invoices={invoices} pInvoices={pInvoices} sos={sos} pos={pos} customers={customers} suppliers={suppliers}
-          paymentsIn={paymentsIn} paymentsOut={paymentsOut} returns={returns} pReturns={pReturns}
-          invoiceTotal={invoiceTotal} pInvoiceTotal={pInvoiceTotal} invoiceDPAmount={invoiceDPAmount}
-          invoiceReturnedAmount={invoiceReturnedAmount} pInvoiceReturnedAmount={pInvoiceReturnedAmount}
-          findName={findName} fmtDate={fmtDate} fmtIDR={fmtIDR} COLOR={APP_COLOR}
-          companyName={(company || COMPANY_PROFILE)?.name} printStyle={REPORT_PRINT_STYLE}
         />
       )}
 
