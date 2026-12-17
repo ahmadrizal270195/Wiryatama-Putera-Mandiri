@@ -102,12 +102,13 @@ function PotonganView({ rows, start, end, companyName, COLOR, fmtDate, fmtIDR })
 }
 
 export default function PelunasanReport({
-  start, end, canSeePurchase,
+  start, end, canSeePurchase, kind: kindProp,
   invoices, pInvoices, sos, pos, customers, suppliers, paymentsIn, paymentsOut, returns, pReturns,
   invoiceTotal, pInvoiceTotal, invoiceDPAmount, invoiceReturnedAmount, pInvoiceReturnedAmount,
   findName, fmtDate, fmtIDR, COLOR, companyName, printStyle,
 }) {
-  const [kind, setKind] = useState("sales"); // sales | purchase
+  const [kindState, setKind] = useState("sales"); // sales | purchase | potongan (dipakai bila kind tidak dikunci dari luar)
+  const kind = kindProp || kindState; // kind dikunci dari luar (mis. Finance > Riwayat Pembayaran) -> tombol pilih jenis disembunyikan
   const [party, setParty] = useState("ALL");
   const [method, setMethod] = useState("ALL");
   const [q, setQ] = useState("");
@@ -245,7 +246,7 @@ export default function PelunasanReport({
       {printStyle && <style>{printStyle}</style>}
 
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3 no-print">
-        <div className="flex gap-1 p-1 rounded-lg w-fit" style={{ background: COLOR.primarySoft }}>
+        <div className="flex gap-1 p-1 rounded-lg w-fit" style={{ background: COLOR.primarySoft, display: kindProp ? "none" : undefined }}>
           {[["sales", "Penjualan"], ...(canSeePurchase ? [["purchase", "Pembelian"]] : []), ["potongan", "Potongan Pajak & Lain"]].map(([id, label]) => (
             <button key={id} onClick={() => { setKind(id); setParty("ALL"); setMethod("ALL"); setOpen(new Set()); }}
               className="px-3 py-1.5 rounded-md text-sm font-medium cursor-pointer"
@@ -254,7 +255,7 @@ export default function PelunasanReport({
             </button>
           ))}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 ml-auto">
           <Button onClick={exportCSV} variant="ghost" className="text-xs"><Download size={14} /> Export Excel</Button>
           <Button onClick={() => window.print()} variant="ghost" className="text-xs"><Printer size={14} /> Cetak Laporan</Button>
         </div>
