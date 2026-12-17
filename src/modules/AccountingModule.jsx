@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, ResponsiveTable } from "../components/UIComponents";
-import { loadKey, saveKey } from "../storage";
+import { loadKey, loadListStrict, saveList } from "../storage";
 import { computeBill } from "../billing";
 import { settledAmount, potonganOf } from "../paymentDeductions";
 import { disposalValue, PREPAID_CATEGORY } from "../expenseRules";
@@ -9,6 +9,10 @@ import { buildJournals, accountBalances } from "../accounting/journal";
 import { Ledger, TrialBalance, BalanceSheet, CashFlow } from "./AccountingReports";
 
 export const ACCOUNTING_KEY = "erp-accounting";
+// Konfigurasi akuntansi disimpan sebagai daftar berisi satu item (id "config") lewat jalur penyimpanan yang
+// sama dengan data lain, karena dokumen format lama (erp_data) sudah terkunci untuk tulis setelah migrasi.
+const CONFIG_ID = "config";
+const stripId = (it) => { const { id, ...rest } = it || {}; return rest; };
 const TYPE_LABEL = { penjualan: "Penjualan", retur_jual: "Retur Jual", terima: "Terima Bayar", dp: "DP Pelanggan", pembelian: "Pembelian", retur_beli: "Retur Beli", bayar: "Bayar Supplier", biaya: "Biaya", amortisasi: "Amortisasi", pemusnahan: "Pemusnahan", manual: "Manual", saldo_awal: "Saldo Awal" };
 
 export default function AccountingModule(props) {
@@ -17,14 +21,35 @@ export default function AccountingModule(props) {
   const [settings, setSettings] = useState(null);
   const [tab, setTab] = useState(pnlView ? "pnl" : "akun");
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState(false); // gagal baca -> simpan dikunci supaya data lama tidak tertimpa
+  const prevList = useRef([]);
 
-  useEffect(() => { (async () => { const raw = await loadKey(ACCOUNTING_KEY); setSettings(raw && !Array.isArray(raw) ? raw : {}); })(); }, []);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await loadListStrict(ACCOUNTING_KEY); // melempar error kalau gagal baca (tidak diam-diam kosong)
+        const arr = Array.isArray(list) ? list : [];
+        prevList.current = arr;
+        const item = arr.find((x) => x && x.id === CONFIG_ID);
+        if (item) { setSettings(stripId(item)); return; }
+        // Cadangan: data lama yang mungkin tersimpan di format lama (objek tunggal)
+        const legacy = Array.isArray(list) ? await loadKey(ACCOUNTING_KEY) : list;
+        setSettings(legacy && typeof legacy === "object" && !Array.isArray(legacy) ? legacy : {});
+      } catch (e) {
+        console.error("Gagal memuat pengaturan akuntansi:", e);
+        setLoadError(true); setSettings({});
+      }
+    })();
+  }, []);
 
   async function persist(next, okMsg) {
+    if (loadError) { notify("Data akuntansi gagal dimuat, penyimpanan dikunci. Muat ulang halaman dulu.", "danger"); return false; }
     setBusy(true);
     try {
-      const ok = await saveKey(ACCOUNTING_KEY, next);
+      const nextList = [{ id: CONFIG_ID, ...next }];
+      const ok = await saveList(ACCOUNTING_KEY, prevList.current, nextList);
       if (ok === false) throw new Error("gagal");
+      prevList.current = nextList;
       setSettings(next); if (okMsg) notify(okMsg);
       return true;
     } catch (_) { notify("Gagal menyimpan pengaturan akuntansi", "danger"); return false; }
@@ -53,6 +78,11 @@ export default function AccountingModule(props) {
 
   return (
     <div>
+      {loadError && (
+        <Card colorConfig={COLOR} className="mb-4">
+          <div className="text-sm font-semibold" style={{ color: COLOR.danger }}>Data akuntansi gagal dimuat (koneksi atau izin). Penyimpanan dikunci supaya data yang sudah ada tidak tertimpa. Muat ulang halaman, dan hubungi admin kalau tetap muncul.</div>
+        </Card>
+      )}
       <div className="flex gap-1 mb-4 flex-wrap">
         {TABS.map(([id, label]) => (
           <button key={id} onClick={() => setTab(id)} className="px-3 py-1 rounded-md text-xs font-medium cursor-pointer border"

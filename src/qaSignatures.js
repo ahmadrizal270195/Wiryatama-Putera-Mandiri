@@ -1,4 +1,4 @@
-import { doc, setDoc, getDoc, onSnapshot, collection, writeBatch } from "firebase/firestore";
+import { doc, setDoc, getDoc, getDocs, onSnapshot, collection, writeBatch } from "firebase/firestore";
 import { db } from "./firebase";
 import { addSignatureToCache, officerScopeKinds } from "./qa";
 
@@ -29,6 +29,18 @@ export function subscribeSignatures(onData, onError) {
     (qs) => { const list = []; qs.forEach((d) => list.push({ id: d.id, ...d.data() })); onData(list); },
     (e) => { console.warn("Tanda tangan QA tidak bisa dibaca:", e?.code || e); if (onError) onError(e); }
   );
+}
+
+// Untuk cadangan: baca semua tanda tangan / peran APJ-PJT (melempar error kalau gagal baca).
+export async function loadSignaturesForBackup() {
+  const qs = await getDocs(collection(db, SIGS));
+  const out = []; qs.forEach((d) => out.push({ ...d.data(), id: d.id }));
+  return out;
+}
+export async function loadRolesForBackup() {
+  const qs = await getDocs(collection(db, ROLES));
+  const out = []; qs.forEach((d) => out.push({ ...d.data(), id: d.id }));
+  return out;
 }
 
 const sigId = () => "sig-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);

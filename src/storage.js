@@ -86,6 +86,12 @@ export async function loadKey(key) {
   }
 }
 
+// Versi ketat dari loadKey: melempar error kalau gagal baca (dipakai cadangan).
+export async function loadKeyStrict(key) {
+  const snap = await getDoc(doc(db, LEGACY, key));
+  return snap.exists() ? JSON.parse(snap.data().value) : null;
+}
+
 export async function saveKey(key, value) {
   try {
     await setDoc(doc(db, LEGACY, key), { value: JSON.stringify(value), updatedAt: Date.now() });

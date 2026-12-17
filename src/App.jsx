@@ -2,7 +2,7 @@ import { PREPAID_CATEGORY, prepaidExpenseInRange, disposalValue } from "./expens
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import {
-  loadKey, saveKey, deleteKey, subscribeKey,
+  loadKey, loadKeyStrict, saveKey, deleteKey, subscribeKey,
   loadList, loadListStrict, subscribeList, saveList, writeWholeList, deleteList,
   getStorageMode, watchSchema, migrateToV2,
 } from "./storage";
@@ -40,7 +40,7 @@ import StockValueReport from "./modules/StockValueReport";
 let PENDING_REPORT_SUBTAB = null;
 import { settledAmount, potonganOf, potonganLabel } from "./paymentDeductions";
 import { myClasses, setOfficersCache, setSignaturesCache, signatureMode, isCleared } from "./qa";
-import { subscribeSignatures, subscribeRoles, syncRoles, backfillLegacySignatures, watchBackfill } from "./qaSignatures";
+import { subscribeSignatures, subscribeRoles, syncRoles, backfillLegacySignatures, watchBackfill, loadSignaturesForBackup, loadRolesForBackup } from "./qaSignatures";
 import { computeBill, itemLineTotal, sisaTagihan } from "./billing";
 import { invoiceSoIds, invoiceHasSO } from "./invoiceLinks";
 import { saveListsAtomic } from "./storage";
@@ -256,6 +256,34 @@ async function loadAutoBackup(dateKey, keys) {
   }
   return found ? data : null;
 }
+// Data tambahan yang ikut dicadangkan tapi dipisah dari 18 jenis data utama di atas:
+// kalau salah satunya gagal dibaca/ditulis, cadangan utama TETAP jalan (tidak dibatalkan).
+// Tidak ikut tombol "Pulihkan" otomatis supaya data lama tidak tertimpa kosong; dipakai sebagai salinan arsip.
+const EXTRA_BACKUP_KEYS = ["erp-accounting", "erp-app-settings", "erp-qa-signatures", "erp-qa-roles"];
+async function collectExtraBackup() {
+  const out = {};
+  const tryGet = async (name, fn) => { try { out[name] = await fn(); } catch (e) { console.warn("Cadangan tambahan dilewati:", name, e?.code || e); } };
+  await tryGet("erp-accounting", async () => {
+    const l = await loadListStrict("erp-accounting");
+    return Array.isArray(l) ? l : (l && typeof l === "object" ? [{ id: "config", ...l }] : []);
+  });
+  await tryGet("erp-app-settings", async () => {
+    const o = await loadKeyStrict(KEYS.settings);
+    return o && !Array.isArray(o) ? [{ id: "settings", ...o }] : [];
+  });
+  await tryGet("erp-qa-signatures", loadSignaturesForBackup);
+  await tryGet("erp-qa-roles", loadRolesForBackup);
+  return out;
+}
+async function runExtraBackup(dateKey) {
+  try {
+    const extra = await collectExtraBackup();
+    for (const [k, list] of Object.entries(extra)) {
+      try { await writeWholeList(autoBackupDocKey(dateKey, k), list); } catch (e) { console.warn("Cadangan tambahan gagal ditulis:", k, e); }
+    }
+  } catch (e) { console.warn("Cadangan tambahan gagal:", e); }
+}
+
 async function deleteAutoBackup(dateKey, keys) {
   for (const k of keys) await deleteList(autoBackupDocKey(dateKey, k));
   if (getStorageMode() !== "v2") await deleteKey(KEYS.autoBackupPrefix + dateKey); // format paling lama
@@ -1249,11 +1277,15 @@ function PharmaERP({ userEmail, onLogout }) {
         if (!ok) allOk = false;
       }
       if (!allOk) throw new Error("Sebagian cadangan otomatis gagal disimpan");
+      await runExtraBackup(todayISO()); // data tambahan, tidak pernah membatalkan cadangan utama
 
       const prevDates = Array.isArray(settings.backupDates) ? settings.backupDates : [];
       const newDates = [...prevDates.filter((d) => d !== todayISO()), todayISO()];
       const toDelete = newDates.length > MAX_AUTO_BACKUPS ? newDates.slice(0, newDates.length - MAX_AUTO_BACKUPS) : [];
-      for (const d of toDelete) await deleteAutoBackup(d, AUTO_BACKUP_KEYS);
+      for (const d of toDelete) {
+        await deleteAutoBackup(d, AUTO_BACKUP_KEYS);
+        try { await deleteAutoBackup(d, EXTRA_BACKUP_KEYS); } catch (e) { console.warn("Hapus cadangan tambahan lama gagal:", e); }
+      }
       const keptDates = newDates.slice(-MAX_AUTO_BACKUPS);
 
       await saveKey(KEYS.settings, { ...settings, lastAutoBackupAt: todayISO(), backupDates: keptDates });
@@ -3615,6 +3647,7 @@ function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, 
 
       const backupData = { exportDate: new Date().toISOString(), company: companyForm, data: {} };
       for (const k of keys) backupData.data[k] = await loadList(k);
+      backupData.extra = await collectExtraBackup(); // akuntansi, pengaturan, tanda tangan & peran QA (arsip; tidak ikut Import)
 
       const jsonStr = JSON.stringify(backupData, null, 2);
       const blob = new Blob([jsonStr], { type: "application/json" });
@@ -4018,6 +4051,21 @@ function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, 
                   </div>
                 </div>
               )}
+
+              {/* Unduh salinan data ke komputer (arsip di luar Firebase) */}
+              <div className="flex items-center justify-between gap-4 rounded-xl px-4 py-3.5" style={{ background: PC.bg, border: `1px solid ${PC.border}` }}>
+                <div className="flex items-center gap-3 min-w-0">
+                  <Download size={16} style={{ color: PC.primary }} className="shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold" style={{ color: PC.ink }}>Unduh Salinan Data (.json)</div>
+                    <div className="text-xs" style={{ color: PC.inkSoft }}>
+                      Simpan seluruh data ERP ke komputer Anda sebagai arsip di luar Firebase. Disarankan sebulan sekali. Tombol ini hanya mengunduh, tidak mengubah data apa pun.
+                    </div>
+                  </div>
+                </div>
+                <button onClick={downloadFullBackup} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                  style={{ background: PC.primary, color: "#fff" }}>Unduh</button>
+              </div>
 
               {/* Format penyimpanan data */}
               <div className="flex items-center justify-between gap-4 rounded-xl px-4 py-3.5" style={{ background: PC.bg, border: `1px solid ${storageMode === "v2" ? PC.border : PC.warn}` }}>
