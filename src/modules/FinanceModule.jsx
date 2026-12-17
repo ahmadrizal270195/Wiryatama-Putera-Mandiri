@@ -8,6 +8,7 @@ import { startOfMonthISO, startOfLastMonthISO, endOfLastMonthISO } from "../date
 import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, cleanPotongan, isTaxCollector, potonganLabel, lainBase, belowCollectionThreshold } from "../paymentDeductions";
 import CollectionList from "./CollectionList";
 import ArRecap from "./ArRecap";
+import PelunasanReport from "./PelunasanReport";
 import AccountingModule from "./AccountingModule";
 import { usePaymentDialog, PAYMENT_METHODS } from "../components/PaymentDialog";
 
@@ -58,14 +59,15 @@ export default function FinanceView(props) {
     arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth,
     invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, invoiceSisa,
     pInvoiceTotal, pInvoicePaidAmount, pInvoiceReturnedAmount, pInvoiceSisa,
-    colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, disposals, invoiceProfit
+    colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, disposals, invoiceProfit, companyName, reportPrintStyle
   } = props;
 
   const COLOR = colorConfig || {};
 
   const [subTab, setSubTab] = useState("ar");
   const [arView, setArView] = useState("list"); // Piutang: "list" = daftar piutang, "rekap" = rekap per customer (cetak), "tagihan" = daftar tagihan untuk sales
-  const [histView, setHistView] = useState("in"); // Riwayat Pembayaran: "in" = penerimaan, "out" = ke supplier
+  const [histView, setHistView] = useState("in"); // Riwayat Pembayaran: "in" = penerimaan dari pelanggan, "out" = pembayaran ke supplier
+  const [histMode, setHistMode] = useState("pay"); // tampilan di dalamnya: "pay" = per pembayaran, "lunas" = per faktur lunas, "potongan" = rekap potongan pajak (hanya pelanggan)
 
   // --- STATE FILTER PERIODE TANGGAL ---
   const [startDate, setStartDate] = useState(() => startOfMonthISO());
@@ -397,18 +399,26 @@ export default function FinanceView(props) {
         </div>
       )}
 
-      {/* RIWAYAT PEMBAYARAN: sub-tab Penerimaan / Ke Supplier */}
+      {/* RIWAYAT PEMBAYARAN: sub-tab Penerimaan / Ke Supplier, masing-masing punya tampilan per pembayaran, per faktur lunas (+ rekap potongan untuk pelanggan) */}
       {subTab === "history" && (
-        <div className="flex gap-1 mb-3 no-print">
-          {[["in", `Penerimaan dari Pelanggan (${filteredPaymentsIn.length})`], ["out", `Pembayaran ke Supplier (${filteredPaymentsOut.length})`]].map(([id, label]) => (
-            <button key={id} onClick={() => setHistView(id)} className="px-3 py-1 rounded-md text-xs font-medium cursor-pointer border"
-              style={{ borderColor: COLOR.border, background: histView === id ? COLOR.primary : "transparent", color: histView === id ? "#fff" : COLOR.ink }}>{label}</button>
-          ))}
+        <div className="mb-3 no-print">
+          <div className="flex gap-1 mb-2">
+            {[["in", `Penerimaan dari Pelanggan (${filteredPaymentsIn.length})`], ["out", `Pembayaran ke Supplier (${filteredPaymentsOut.length})`]].map(([id, label]) => (
+              <button key={id} onClick={() => { setHistView(id); setHistMode("pay"); }} className="px-3 py-1 rounded-md text-xs font-medium cursor-pointer border"
+                style={{ borderColor: COLOR.border, background: histView === id ? COLOR.primary : "transparent", color: histView === id ? "#fff" : COLOR.ink }}>{label}</button>
+            ))}
+          </div>
+          <div className="flex gap-1 p-1 rounded-lg w-fit" style={{ background: COLOR.primarySoft }}>
+            {[["pay", "Per Pembayaran"], ["lunas", "Per Faktur Lunas"], ...(histView === "in" ? [["potongan", "Rekap Potongan Pajak"]] : [])].map(([id, label]) => (
+              <button key={id} onClick={() => setHistMode(id)} className="px-3 py-1 rounded-md text-xs font-medium cursor-pointer"
+                style={{ background: histMode === id ? COLOR.primary : "transparent", color: histMode === id ? "#fff" : COLOR.primary }}>{label}</button>
+            ))}
+          </div>
         </div>
       )}
 
       {/* PENERIMAAN PEMBAYARAN DARI PELANGGAN (DENGAN FILTER TANGGAL) */}
-      {subTab === "history" && histView === "in" && (
+      {subTab === "history" && histView === "in" && histMode === "pay" && (
         <div>
           <div className="text-xs font-medium mb-2" style={{ color: COLOR.inkSoft }}>Pembayaran Masuk (Pelanggan / DP)</div>
           <ResponsiveTable minWidth={700} colorConfig={COLOR}>
@@ -456,7 +466,7 @@ export default function FinanceView(props) {
       )}
 
       {/* PEMBAYARAN KE SUPPLIER (DENGAN FILTER TANGGAL) */}
-      {subTab === "history" && histView === "out" && (
+      {subTab === "history" && histView === "out" && histMode === "pay" && (
         <div>
           <div className="text-xs font-medium mb-2" style={{ color: COLOR.inkSoft }}>Pembayaran Keluar (Supplier / Faktur Pembelian)</div>
           <ResponsiveTable minWidth={700} colorConfig={COLOR}>
@@ -493,6 +503,20 @@ export default function FinanceView(props) {
             </tbody>
           </ResponsiveTable>
         </div>
+      )}
+
+      {/* PER FAKTUR LUNAS / REKAP POTONGAN PAJAK (dulu Laporan > Pelunasan), dipisah per pihak */}
+      {subTab === "history" && histMode !== "pay" && (
+        <PelunasanReport
+          kind={histView === "out" ? "purchase" : histMode === "potongan" ? "potongan" : "sales"}
+          start={startDate} end={endDate} canSeePurchase
+          invoices={invoices} pInvoices={pInvoices} sos={sos} pos={pos} customers={customers} suppliers={suppliers}
+          paymentsIn={paymentsIn} paymentsOut={paymentsOut} returns={returns} pReturns={pReturns}
+          invoiceTotal={invoiceTotal} pInvoiceTotal={pInvoiceTotal} invoiceDPAmount={invoiceDPAmount}
+          invoiceReturnedAmount={invoiceReturnedAmount} pInvoiceReturnedAmount={pInvoiceReturnedAmount}
+          findName={findName} fmtDate={fmtDate} fmtIDR={fmtIDR} COLOR={COLOR}
+          companyName={companyName} printStyle={reportPrintStyle}
+        />
       )}
 
       {/* SUBTAB 4: BIAYA OPERASIONAL (DENGAN FILTER TANGGAL) */}
