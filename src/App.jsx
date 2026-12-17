@@ -1884,7 +1884,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
           <div className="flex items-center gap-2 min-w-0">
             <img src={companyProfile.logoUrl} alt="Logo" className="h-8 w-8 rounded-md object-contain bg-white shrink-0" style={{ border: `1px solid ${APP_COLOR.border}` }} />
             <div className="min-w-0">
-              <div className="font-bold text-sm leading-tight truncate" style={{ color: isDarkMode ? "#34D399" : "#059669" }}>{companyProfile.name}</div>
+              <div className="font-bold text-sm leading-tight break-words" style={{ color: isDarkMode ? "#34D399" : "#059669" }}>{companyProfile.name}</div>
               <div className="text-[10px] tracking-wider" style={{ color: APP_COLOR.inkSoft }}>ERP SYSTEM</div>
             </div>
 
@@ -1974,7 +1974,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
                 <img src={companyProfile.logoUrl} alt="Logo" className="w-10 h-10 rounded-lg object-contain bg-white shrink-0 shadow-sm" style={{ border: `1px solid ${SB.border}` }} />
                 {!collapsed && (
                   <div className="min-w-0">
-                    <div className="font-bold text-sm leading-tight truncate" style={{ color: isDarkMode ? "#34D399" : "#059669" }}>{companyProfile.name}</div>
+                    <div className="font-bold text-sm leading-tight break-words" style={{ color: isDarkMode ? "#34D399" : "#059669" }}>{companyProfile.name}</div>
                     <div className="text-[11px] tracking-wider mt-0.5" style={{ color: APP_COLOR.inkSoft }}>ERP SYSTEM</div>
                   </div>
                 )}
