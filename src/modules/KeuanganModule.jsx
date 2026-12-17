@@ -107,6 +107,12 @@ function LabaRugi({ invoices, pInvoices, paymentsIn, expenses, disposals, invoic
               <span className="text-red-600">- {fmtIDR(pnlData.feePenjualan)}</span>
             </div>
           )}
+          {pnlData.ongkirPenjualan > 0 && (
+            <div className="flex justify-between py-1.5 border-b text-gray-700 pl-4">
+              <span>(+) Pendapatan Ongkir (ditagihkan ke customer)</span>
+              <span className="text-emerald-700">+ {fmtIDR(pnlData.ongkirPenjualan)}</span>
+            </div>
+          )}
           {pnlData.feePembelian > 0 && (
             <div className="flex justify-between py-1.5 border-b text-gray-700 pl-4">
               <span>(+) Fee / Potongan dari Supplier</span>

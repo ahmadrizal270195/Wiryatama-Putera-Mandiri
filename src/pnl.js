@@ -73,7 +73,11 @@ export function computePnL({ invoiceProfitRows, filteredInvoices, expenses, disp
   // Fee / potongan yang diberikan supplier di faktur pembelian = pendapatan lain-lain.
   const feePembelian = (pInvoices || []).filter((pi) => inRange(pi.date)).reduce((s, pi) => s + computeBill(pi).fee, 0);
 
-  const netProfit = grossProfit - periodExpenses + feePembelian;
+  // Ongkir di Faktur Penjualan ditagihkan ke customer = pendapatan lain (di luar Penjualan/HPP, sama seperti jurnal
+  // "Pendapatan Ongkir"). Tidak ikut diretur kalau barang diretur, dan tidak masuk margin kotor.
+  const ongkirPenjualan = (filteredInvoices || []).reduce((s, inv) => s + computeBill(inv).ongkir, 0);
 
-  return { grossSalesDPP, salesReturnsVal, netSales, totalCOGS, grossProfit, periodExpenses, expenseCategoryList, ongkirPembelian, feePenjualan, feePembelian, netProfit };
+  const netProfit = grossProfit - periodExpenses + feePembelian + ongkirPenjualan;
+
+  return { grossSalesDPP, salesReturnsVal, netSales, totalCOGS, grossProfit, periodExpenses, expenseCategoryList, ongkirPembelian, ongkirPenjualan, feePenjualan, feePembelian, netProfit };
 }
