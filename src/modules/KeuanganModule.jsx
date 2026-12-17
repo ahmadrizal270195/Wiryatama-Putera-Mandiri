@@ -4,7 +4,8 @@ import { Eyebrow, Card, Button, Field, TextInput } from "../components/UICompone
 import AccountingModule from "./AccountingModule";
 import { computePnL } from "../pnl";
 
-// Menu Keuangan: Laba Rugi (dulu di Laporan) dan Akuntansi (dulu di Finance).
+// Menu Keuangan: tab Daftar Akun, Saldo Awal, Jurnal, Kas & Bank, Buku Besar, Neraca Saldo, Neraca, Laba Rugi, Arus Kas.
+// Tab-tab akuntansi ada di AccountingModule; Laba Rugi (operasional, dulu di Laporan) dikirim ke sana sebagai pnlView.
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 function LabaRugi({ invoices, pInvoices, paymentsIn, expenses, disposals, invoiceProfit, fmtIDR, fmtDate, todayISO, COLOR, companyName }) {
@@ -125,24 +126,12 @@ function LabaRugi({ invoices, pInvoices, paymentsIn, expenses, disposals, invoic
 }
 
 export default function KeuanganModule(props) {
-  const { COLOR, companyName } = props;
-  const [tab, setTab] = useState("pnl");
-  const TABS = [["pnl", "Laba Rugi (P&L)"], ["akuntansi", "Akuntansi"]];
-
+  const { COLOR } = props;
   return (
     <div>
       <Eyebrow>Laporan Keuangan</Eyebrow>
       <h2 className="text-xl font-semibold mb-4" style={{ color: COLOR.ink }}>Keuangan</h2>
-
-      <div className="flex gap-1 mb-4 p-1 rounded-lg w-fit flex-wrap no-print" style={{ background: COLOR.primarySoft }}>
-        {TABS.map(([id, label]) => (
-          <button key={id} onClick={() => setTab(id)} className="px-3 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer"
-            style={{ background: tab === id ? COLOR.primary : "transparent", color: tab === id ? "#fff" : COLOR.primary }}>{label}</button>
-        ))}
-      </div>
-
-      {tab === "pnl" && <LabaRugi {...props} />}
-      {tab === "akuntansi" && <AccountingModule {...props} />}
+      <AccountingModule {...props} pnlView={<LabaRugi {...props} />} />
     </div>
   );
 }

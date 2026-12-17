@@ -6,15 +6,16 @@ import { settledAmount, potonganOf } from "../paymentDeductions";
 import { disposalValue, PREPAID_CATEGORY } from "../expenseRules";
 import { ACCOUNT_TYPES, DEFAULT_CASH_ACCOUNTS, allAccounts, normalSide, typeOf } from "../accounting/coa";
 import { buildJournals, accountBalances } from "../accounting/journal";
+import { Ledger, TrialBalance, BalanceSheet, CashFlow } from "./AccountingReports";
 
 export const ACCOUNTING_KEY = "erp-accounting";
 const TYPE_LABEL = { penjualan: "Penjualan", retur_jual: "Retur Jual", terima: "Terima Bayar", dp: "DP Pelanggan", pembelian: "Pembelian", retur_beli: "Retur Beli", bayar: "Bayar Supplier", biaya: "Biaya", amortisasi: "Amortisasi", pemusnahan: "Pemusnahan", manual: "Manual", saldo_awal: "Saldo Awal" };
 
 export default function AccountingModule(props) {
   const { invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos, customers, suppliers,
-    invoiceProfit, invoiceDPAmount, invoiceReturnedAmount, findName, fmtIDR, fmtDate, todayISO, notify, uid, COLOR } = props;
+    invoiceProfit, invoiceDPAmount, invoiceReturnedAmount, findName, fmtIDR, fmtDate, todayISO, notify, uid, COLOR, pnlView, companyName } = props;
   const [settings, setSettings] = useState(null);
-  const [tab, setTab] = useState("jurnal");
+  const [tab, setTab] = useState(pnlView ? "pnl" : "akun");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { (async () => { const raw = await loadKey(ACCOUNTING_KEY); setSettings(raw && !Array.isArray(raw) ? raw : {}); })(); }, []);
@@ -45,11 +46,13 @@ export default function AccountingModule(props) {
 
   if (!settings) return <div className="text-sm py-6" style={{ color: COLOR.inkSoft }}>Memuat pengaturan akuntansi...</div>;
   const ready = !!settings.startDate;
-  const TABS = [["jurnal", "Jurnal"], ["kas", "Kas & Bank"], ["saldo", "Saldo Awal"], ["akun", "Daftar Akun"], ["atur", "Pengaturan"]];
+  // Urutan tab menu Keuangan. Laba Rugi (operasional) dikirim dari KeuanganModule lewat pnlView.
+  const TABS = [["akun", "Daftar Akun"], ["saldo", "Saldo Awal"], ["jurnal", "Jurnal"], ["kas", "Kas & Bank"], ["buku", "Buku Besar"], ["nsaldo", "Neraca Saldo"], ["neraca", "Neraca"],
+    ...(pnlView ? [["pnl", "Laba Rugi"]] : []), ["aruskas", "Arus Kas"], ["atur", "Pengaturan"]];
+  const needsStart = ["saldo", "jurnal", "kas", "buku", "nsaldo", "neraca", "aruskas"].includes(tab);
 
   return (
     <div>
-      <Eyebrow>Akuntansi</Eyebrow>
       <div className="flex gap-1 mb-4 flex-wrap">
         {TABS.map(([id, label]) => (
           <button key={id} onClick={() => setTab(id)} className="px-3 py-1 rounded-md text-xs font-medium cursor-pointer border"
@@ -57,7 +60,7 @@ export default function AccountingModule(props) {
         ))}
       </div>
 
-      {!ready && tab !== "atur" && (
+      {!ready && needsStart && (
         <Card colorConfig={COLOR} className="mb-4">
           <div className="text-sm" style={{ color: COLOR.warn }}>Pembukuan belum dimulai. Buka tab <b>Pengaturan</b>, isi tanggal mulai pembukuan, lalu isi <b>Saldo Awal</b>.</div>
         </Card>
@@ -67,6 +70,11 @@ export default function AccountingModule(props) {
       {tab === "akun" && <Accounts {...{ settings, persist, accounts, signed, fmtIDR, COLOR, notify, busy }} />}
       {tab === "saldo" && ready && <Opening {...{ settings, persist, accounts, entries, fmtIDR, COLOR, busy, fmtDate }} />}
       {tab === "kas" && ready && <CashBank {...{ cashAccounts, accounts, signed, balances, entries, fmtIDR, fmtDate, COLOR }} />}
+      {tab === "buku" && ready && <Ledger {...{ entries, accounts, settings, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
+      {tab === "nsaldo" && ready && <TrialBalance {...{ entries, accounts, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
+      {tab === "neraca" && ready && <BalanceSheet {...{ entries, accounts, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
+      {tab === "pnl" && pnlView}
+      {tab === "aruskas" && ready && <CashFlow {...{ entries, accounts, settings, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
       {tab === "jurnal" && ready && <Journal {...{ entries, problems, settings, persist, accounts, accName, fmtIDR, fmtDate, todayISO, uid, notify, COLOR, busy }} />}
     </div>
   );
