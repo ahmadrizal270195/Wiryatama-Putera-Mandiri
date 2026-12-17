@@ -76,9 +76,12 @@ export function buildJournals(data, h, settings) {
     const so = (data.sos || []).find((s) => s.id === inv.soId);
     const name = custName(inv.isDirect ? inv.customerId : so?.customerId || inv.customerId);
     const dp = num(h.invoiceDPAmount(inv));
+    const diskonD = num(h.diskonDPP ? h.diskonDPP(bill) : 0);
     const lines = [
       dr(AC.PIUTANG, bill.total), dr(AC.FEE_PENJUALAN, bill.fee),
-      cr(AC.PENJUALAN, bill.dpp), cr(AC.PPN_KELUARAN, bill.ppn), cr(AC.PENDAPATAN_ONGKIR, bill.ongkir),
+      // Penjualan dicatat sebelum diskon; diskon faktur di akun kontra tersendiri (netonya = DPP)
+      cr(AC.PENJUALAN, bill.dpp + diskonD), dr(AC.DISKON_PENJUALAN, diskonD, "Diskon faktur"),
+      cr(AC.PPN_KELUARAN, bill.ppn), cr(AC.PENDAPATAN_ONGKIR, bill.ongkir),
     ];
     if (dp > 0) { lines.push(dr(AC.UANG_MUKA_PELANGGAN, dp), cr(AC.PIUTANG, dp)); }
     const cogs = num(profit.cogsNet);

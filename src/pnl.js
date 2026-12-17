@@ -5,7 +5,7 @@
 // =====================================================================
 import { PREPAID_CATEGORY, prepaidExpenseInRange, disposalValue } from "./expenseRules";
 import { potonganOf, potonganLabel } from "./paymentDeductions";
-import { computeBill } from "./billing";
+import { computeBill, diskonDPP } from "./billing";
 
 export function computePnL({ invoiceProfitRows, filteredInvoices, expenses, disposals, pInvoices, paymentsIn, start, end }) {
   const inRange = (dateStr) => dateStr >= start && dateStr <= end;
@@ -18,6 +18,10 @@ export function computePnL({ invoiceProfitRows, filteredInvoices, expenses, disp
     salesReturnsVal += r.retVal;
     totalCOGS += r.cogsNet;
   });
+
+  // Diskon di faktur (item + nota): grossSalesDPP sudah NET setelah diskon, jadi Penjualan sebelum diskon = net + diskon.
+  const diskonPenjualan = (filteredInvoices || []).reduce((s, inv) => s + diskonDPP(computeBill(inv)), 0);
+  const salesBeforeDiscount = grossSalesDPP + diskonPenjualan;
 
   const netSales = Math.max(0, grossSalesDPP - salesReturnsVal);
   const grossProfit = netSales - totalCOGS;
@@ -79,5 +83,5 @@ export function computePnL({ invoiceProfitRows, filteredInvoices, expenses, disp
 
   const netProfit = grossProfit - periodExpenses + feePembelian + ongkirPenjualan;
 
-  return { grossSalesDPP, salesReturnsVal, netSales, totalCOGS, grossProfit, periodExpenses, expenseCategoryList, ongkirPembelian, ongkirPenjualan, feePenjualan, feePembelian, netProfit };
+  return { grossSalesDPP, salesBeforeDiscount, diskonPenjualan, salesReturnsVal, netSales, totalCOGS, grossProfit, periodExpenses, expenseCategoryList, ongkirPembelian, ongkirPenjualan, feePenjualan, feePembelian, netProfit };
 }

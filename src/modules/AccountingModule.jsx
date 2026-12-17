@@ -3,6 +3,7 @@ import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, Responsi
 import { loadKey, loadListStrict, saveList } from "../storage";
 import { computeBill } from "../billing";
 import { settledAmount, potonganOf } from "../paymentDeductions";
+import { diskonDPP } from "../billing";
 import { disposalValue, PREPAID_CATEGORY } from "../expenseRules";
 import { ACCOUNT_TYPES, DEFAULT_CASH_ACCOUNTS, allAccounts, normalSide, typeOf } from "../accounting/coa";
 import { buildJournals, accountBalances } from "../accounting/journal";
@@ -62,7 +63,7 @@ export default function AccountingModule(props) {
 
   const { entries, problems } = useMemo(() => {
     if (!settings) return { entries: [], problems: [] };
-    const h = { today: todayISO(), computeBill, settledAmount, potonganOf, disposalValue, prepaidCategory: PREPAID_CATEGORY, invoiceProfit, invoiceDPAmount, invoiceReturnedAmount,
+    const h = { today: todayISO(), computeBill, diskonDPP, settledAmount, potonganOf, disposalValue, prepaidCategory: PREPAID_CATEGORY, invoiceProfit, invoiceDPAmount, invoiceReturnedAmount,
       nameOf: (kind, id) => (id ? findName(kind === "customer" ? customers : suppliers, id) : "") };
     return buildJournals({ invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos }, h, settings);
   }, [settings, invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos, customers, suppliers]);

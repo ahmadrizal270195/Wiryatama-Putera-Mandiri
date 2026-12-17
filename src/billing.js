@@ -101,4 +101,8 @@ export function cleanDeductions(deductions) {
 
 // Sisa tagihan / hutang. Pecahan di bawah Rp1 (efek hitung PPN & diskon persen) dianggap lunas,
 // supaya faktur yang sudah dibayar penuh tidak tetap muncul dengan sisa "Rp0".
+// Diskon (item + nota) dalam nilai DPP: dasar untuk menampilkan Penjualan sebelum diskon.
+// Harga include PPN: diskon ikut dibagi 1,11 supaya sebanding dengan DPP.
+export const diskonDPP = (bill) => (bill?.taxType === "include11" ? (bill.diskon || 0) / 1.11 : (bill?.diskon || 0));
+
 export const sisaTagihan = (n) => (n >= 1 ? n : 0);

@@ -53,16 +53,24 @@ function LabaRugi({ invoices, pInvoices, paymentsIn, expenses, disposals, invoic
         </div>
 
         <div className="space-y-3 text-sm tabular-nums">
-          {pnlData.salesReturnsVal > 0 ? (
+          {(pnlData.salesReturnsVal > 0 || pnlData.diskonPenjualan > 0.5) ? (
             <>
               <div className="flex justify-between py-1.5 border-b text-gray-700">
-                <span>Penjualan Kotor (DPP)</span>
-                <span className="font-semibold">{fmtIDR(pnlData.grossSalesDPP)}</span>
+                <span>Penjualan (DPP, sebelum diskon)</span>
+                <span className="font-semibold">{fmtIDR(pnlData.salesBeforeDiscount)}</span>
               </div>
-              <div className="flex justify-between py-1.5 border-b text-red-600 pl-4">
-                <span>(-) Retur Penjualan</span>
-                <span className="font-semibold">- {fmtIDR(pnlData.salesReturnsVal)}</span>
-              </div>
+              {pnlData.diskonPenjualan > 0.5 && (
+                <div className="flex justify-between py-1.5 border-b text-red-600 pl-4">
+                  <span>(-) Diskon Penjualan</span>
+                  <span className="font-semibold">- {fmtIDR(pnlData.diskonPenjualan)}</span>
+                </div>
+              )}
+              {pnlData.salesReturnsVal > 0 && (
+                <div className="flex justify-between py-1.5 border-b text-red-600 pl-4">
+                  <span>(-) Retur Penjualan</span>
+                  <span className="font-semibold">- {fmtIDR(pnlData.salesReturnsVal)}</span>
+                </div>
+              )}
               <div className="flex justify-between py-2 border-b-2 font-bold text-emerald-900 bg-emerald-50/50 px-2 rounded">
                 <span>Penjualan Bersih (Net Sales)</span>
                 <span>{fmtIDR(pnlData.netSales)}</span>
