@@ -9,7 +9,7 @@ import {
 import {
   LayoutDashboard, Package, Truck, Users, ShoppingCart, ClipboardList,
   AlertTriangle, Plus, X, Trash2, Search, Boxes, ArrowUpRight, ArrowDownRight,
-  Loader2, Calendar, Printer, Wallet, Receipt, CreditCard, PiggyBank, BarChart3,
+  Loader2, Calendar, Printer, Wallet, Receipt, CreditCard, PiggyBank, BarChart3, Landmark,
   FileText, LogOut, Phone, Mail, MapPin, ShieldCheck, ArrowRight, Lock, MessageSquare, ShieldAlert, Download, Upload,
   Moon, Sun, ChevronLeft, ChevronRight, Menu as MenuIcon, Database, SlidersHorizontal, ChevronDown, ClipboardCheck, History
 } from "lucide-react";
@@ -32,6 +32,8 @@ import FinanceView from "./modules/FinanceModule";
 import QAView from "./modules/QAModule";
 import InstansiFixPanel from "./modules/InstansiFixPanel";
 import PPNReport from "./modules/PPNReport";
+import KeuanganModule from "./modules/KeuanganModule";
+import { computePnL } from "./pnl";
 import StockValueReport from "./modules/StockValueReport";
 
 // Sub-tab Laporan yang diminta dibuka langsung (mis. klik kartu Nilai Stok di dashboard)
@@ -1550,6 +1552,7 @@ function PharmaERP({ userEmail, onLogout }) {
   { id: "sales", label: "Penjualan", icon: ShoppingCart, requiresFinance: false },
   { id: "finance", label: "Finance", icon: Wallet, requiresFinance: true },
   { id: "reports", label: "Laporan", icon: BarChart3, requiresFinance: false },
+  { id: "keuangan", label: "Keuangan", icon: Landmark, requiresFinance: true },
   { id: "qa", label: "APJ / PJT", icon: ClipboardCheck, requiresFinance: false },
   { id: "settings", label: "Pengaturan", icon: ShieldCheck, requiresFinance: true },
   { id: "activity", label: "Log Aktivitas", icon: History, requiresFinance: true },
@@ -1574,7 +1577,7 @@ const isQAOfficer = myClasses(qaOfficers, userEmail).length > 0;
 const canOpenQA = currentUserAccess.includes("qa") || isQAOfficer || isHardAdmin;
 // Boleh buka Finance & Laba Rugi: super admin, role Finance, atau yang dicentang akses modul Finance.
 const isFinanceOrAdmin = isHardAdmin || myRole === "finance" || currentUserAccess.includes("finance");
-const NAV = ALL_NAV.filter((n) => (n.id === "qa" ? canOpenQA : n.id === "activity" ? isHardAdmin : currentUserAccess.includes(n.id)));
+const NAV = ALL_NAV.filter((n) => (n.id === "qa" ? canOpenQA : n.id === "activity" ? isHardAdmin : n.id === "keuangan" ? isFinanceOrAdmin : currentUserAccess.includes(n.id)));
 // Identitas pencatat untuk Log Aktivitas
 setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHardAdmin ? "Super Admin" : (currentUser?.role || "") });
 
@@ -1883,7 +1886,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
           { title: "Utama", ids: ["dashboard"] },
           { title: "Master Data", ids: ["products", "stock", "suppliers", "customers"] },
           { title: "Transaksi", ids: ["purchases", "sales", "finance"] },
-          { title: "Laporan & Kontrol", ids: ["reports", "qa", "settings", "activity"] },
+          { title: "Laporan & Kontrol", ids: ["reports", "keuangan", "qa", "settings", "activity"] },
         ];
         const grouped = new Set(GROUPS.flatMap((g) => g.ids));
         const sections = GROUPS.map((g) => ({ ...g, items: NAV.filter((n) => g.ids.includes(n.id)) }));
@@ -2182,6 +2185,17 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       todayISO={todayISO} 
       fmtDate={fmtDate} 
       fmtIDR={fmtIDR}
+    />
+  ) : <AccessDenied />
+)}
+        {/* KEUANGAN (Laba Rugi + Akuntansi) */}
+{tab === "keuangan" && (
+  isFinanceOrAdmin ? (
+    <KeuanganModule
+      {...{ invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos, customers, suppliers,
+            invoiceProfit, invoiceDPAmount, invoiceReturnedAmount, findName, notify, uid, todayISO, fmtDate, fmtIDR }}
+      COLOR={APP_COLOR}
+      companyName={(companyProfile || COMPANY_PROFILE)?.name}
     />
   ) : <AccessDenied />
 )}
@@ -3036,7 +3050,7 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
     const want = PENDING_REPORT_SUBTAB;
     PENDING_REPORT_SUBTAB = null;
     if (want && (want !== "nilai_stok" || isSuperAdminOrFinance)) return want;
-    return isSuperAdminOrFinance ? "pnl" : "sales";
+    return "sales";
   });
   const [start, setStart] = useState(() => startOfMonthISO());
   const [end, setEnd] = useState(todayISO());
@@ -3099,75 +3113,10 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
   }, [invoiceProfitRows]);
 
   // 4b. KALKULASI HPP & LABA RUGI PER PERIODE
-  const pnlData = useMemo(() => {
-    let grossSalesDPP = 0;
-    let salesReturnsVal = 0;
-    let totalCOGS = 0;
-
-    invoiceProfitRows.forEach((r) => {
-      grossSalesDPP += r.dpp;
-      salesReturnsVal += r.retVal;
-      totalCOGS += r.cogsNet;
-    });
-
-    const netSales = Math.max(0, grossSalesDPP - salesReturnsVal);
-    const grossProfit = netSales - totalCOGS;
-
-    let periodExpenses = 0;
-    // Rincian beban operasional per kategori akun (buat ditampilkan & dicetak)
-    const expenseByCategory = {};
-    (expenses || []).forEach((e) => {
-      if (e.category === PREPAID_CATEGORY) {
-        // Sewa dibayar di muka: 1/12 per bulan selama 12 bulan, bukan sekaligus di bulan bayar
-        const v = prepaidExpenseInRange(e.amount, e.date, start, end);
-        if (v > 0) { periodExpenses += v; expenseByCategory[PREPAID_CATEGORY] = (expenseByCategory[PREPAID_CATEGORY] || 0) + v; }
-        return;
-      }
-      if (!inRange(e.date)) return;
-      const val = Number(e.amount) || 0;
-      periodExpenses += val;
-      const cat = e.category || "Lain-lain";
-      expenseByCategory[cat] = (expenseByCategory[cat] || 0) + val;
-    });
-    // Potongan saat pelanggan membayar (biaya admin bank / potongan lain) = beban periode tanggal bayar.
-    // PPN dipungut & PPh dipotong BUKAN beban (pajak dibayar di muka / bukan pendapatan).
-    (paymentsIn || []).forEach((p) => {
-      if (!inRange(p.date)) return;
-      ["admin", "lain"].forEach((k) => {
-        const v = potonganOf(p, k);
-        if (!v) return;
-        const cat = `${potonganLabel(k)} (dipotong pelanggan)`;
-        periodExpenses += v;
-        expenseByCategory[cat] = (expenseByCategory[cat] || 0) + v;
-      });
-    });
-    // Pemusnahan stok (kedaluwarsa / rusak) = beban sebesar nilai modal barang yang dimusnahkan
-    (disposals || []).forEach((d) => {
-      if (!inRange(d.date)) return;
-      const v = disposalValue(d);
-      if (v > 0) expenseByCategory["Pemusnahan Stok"] = (expenseByCategory["Pemusnahan Stok"] || 0) + v;
-      periodExpenses += v;
-    });
-    const expenseCategoryList = Object.entries(expenseByCategory)
-      .filter(([, v]) => v > 0)
-      .sort((a, b) => b[1] - a[1]);
-
-    // Ongkir dari Faktur Pembelian sengaja TIDAK masuk HPP (biar cost produk tetap murni
-    // harga barang), tapi tetap dihitung sebagai beban operasional periode berjalan.
-    const ongkirPembelian = (pInvoices || []).filter((pi) => inRange(pi.date))
-      .reduce((s, pi) => s + (Number(pi.ongkir) || 0), 0);
-    periodExpenses += ongkirPembelian;
-
-    // Fee yang dipotong dari tagihan penjualan = beban (uang yang diterima berkurang, DPP tetap).
-    const feePenjualan = (filteredInvoices || []).reduce((s, inv) => s + computeBill(inv).fee, 0);
-    periodExpenses += feePenjualan;
-    // Fee / potongan yang diberikan supplier di faktur pembelian = pendapatan lain-lain.
-    const feePembelian = (pInvoices || []).filter((pi) => inRange(pi.date)).reduce((s, pi) => s + computeBill(pi).fee, 0);
-
-    const netProfit = grossProfit - periodExpenses + feePembelian;
-
-    return { grossSalesDPP, salesReturnsVal, netSales, totalCOGS, grossProfit, periodExpenses, expenseCategoryList, ongkirPembelian, feePenjualan, feePembelian, netProfit };
-  }, [invoiceProfitRows, filteredInvoices, expenses, disposals, pInvoices, paymentsIn, start, end]);
+  const pnlData = useMemo(
+    () => computePnL({ invoiceProfitRows, filteredInvoices, expenses, disposals, pInvoices, paymentsIn, start, end }),
+    [invoiceProfitRows, filteredInvoices, expenses, disposals, pInvoices, paymentsIn, start, end]
+  );
 
   function aggregateByProduct(docs) {
     const map = {};
@@ -3192,7 +3141,6 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
     { id: "sales", label: "Penjualan" },
     { id: "purchases", label: "Pembelian" },
     ...(isSuperAdminOrFinance ? [{ id: "nilai_stok", label: "Nilai Stok" }] : []),
-    ...(isSuperAdminOrFinance ? [{ id: "pnl", label: "Laba Rugi (P&L)" }] : []),
   ];
 
   return (
@@ -3220,92 +3168,6 @@ function ReportsView({ products, suppliers, customers, pos, sos, invoices, pInvo
           </button>
         ))}
       </div>
-
-      {/* TAB 2: LAPORAN LABA RUGI */}
-      {subTab === "pnl" && isSuperAdminOrFinance && (
-        <div className="space-y-4 max-w-3xl">
-          <Card className="!p-6 bg-white printable-area">
-            <div className="relative border-b pb-3 mb-4 text-center">
-              <div className="text-base font-bold uppercase tracking-wide" style={{ color: APP_COLOR.ink }}>{(company || COMPANY_PROFILE)?.name || "PT WIRYATAMA PUTERA MANDIRI"}</div>
-              <h3 className="font-bold text-sm uppercase" style={{ color: APP_COLOR.primary }}>Laporan Laba Rugi Operasional</h3>
-              <p className="text-xs text-gray-500">Periode: {fmtDate(start)} s/d {fmtDate(end)}</p>
-              <div className="absolute right-0 top-0 no-print">
-                <Button onClick={() => window.print()} variant="ghost" className="text-xs">
-                  <Printer size={14} /> Cetak Laporan
-                </Button>
-              </div>
-            </div>
-
-            <div className="space-y-3 text-sm tabular-nums">
-              {pnlData.salesReturnsVal > 0 ? (
-                <>
-                  <div className="flex justify-between py-1.5 border-b text-gray-700">
-                    <span>Penjualan Kotor (DPP)</span>
-                    <span className="font-semibold">{fmtIDR(pnlData.grossSalesDPP)}</span>
-                  </div>
-                  <div className="flex justify-between py-1.5 border-b text-red-600 pl-4">
-                    <span>(-) Retur Penjualan</span>
-                    <span className="font-semibold">- {fmtIDR(pnlData.salesReturnsVal)}</span>
-                  </div>
-                  <div className="flex justify-between py-2 border-b-2 font-bold text-emerald-900 bg-emerald-50/50 px-2 rounded">
-                    <span>Penjualan Bersih (Net Sales)</span>
-                    <span>{fmtIDR(pnlData.netSales)}</span>
-                  </div>
-                </>
-              ) : (
-                <div className="flex justify-between py-2 border-b-2 font-bold text-emerald-900 bg-emerald-50/50 px-2 rounded">
-                  <span>Penjualan Bersih (Sales DPP)</span>
-                  <span>{fmtIDR(pnlData.netSales)}</span>
-                </div>
-              )}
-
-              <div className="flex justify-between py-1.5 border-b text-gray-700 pl-4">
-                <span>(-) Harga Pokok Penjualan (HPP)</span>
-                <span className="text-red-600">- {fmtIDR(pnlData.totalCOGS)}</span>
-              </div>
-              <div className="flex justify-between py-2 border-b-2 font-bold text-emerald-900 bg-emerald-50 px-2 rounded">
-                <span>Laba Kotor (Gross Profit)</span>
-                <span>{fmtIDR(pnlData.grossProfit)}</span>
-              </div>
-
-              <div className="flex justify-between py-1.5 border-b text-gray-700 pl-4">
-                <span>(-) Beban Operasional Lainnya</span>
-                <span className="text-red-600">- {fmtIDR(pnlData.periodExpenses - pnlData.ongkirPembelian - pnlData.feePenjualan)}</span>
-              </div>
-              {/* Rincian per kategori akun beban */}
-              {pnlData.expenseCategoryList.map(([cat, val]) => (
-                <div key={cat} className="flex justify-between py-1 border-b border-dashed text-xs text-gray-600 pl-10">
-                  <span>{cat}</span>
-                  <span className="tabular-nums">{fmtIDR(val)}</span>
-                </div>
-              ))}
-              {pnlData.ongkirPembelian > 0 && (
-                <div className="flex justify-between py-1.5 border-b text-gray-700 pl-4">
-                  <span>(-) Ongkir Pembelian (dari Faktur Pembelian)</span>
-                  <span className="text-red-600">- {fmtIDR(pnlData.ongkirPembelian)}</span>
-                </div>
-              )}
-              {pnlData.feePenjualan > 0 && (
-                <div className="flex justify-between py-1.5 border-b text-gray-700 pl-4">
-                  <span>(-) Fee Penjualan (dipotong dari faktur)</span>
-                  <span className="text-red-600">- {fmtIDR(pnlData.feePenjualan)}</span>
-                </div>
-              )}
-              {pnlData.feePembelian > 0 && (
-                <div className="flex justify-between py-1.5 border-b text-gray-700 pl-4">
-                  <span>(+) Fee / Potongan dari Supplier</span>
-                  <span className="text-emerald-700">+ {fmtIDR(pnlData.feePembelian)}</span>
-                </div>
-              )}
-
-              <div className={`flex justify-between py-3 border-b-2 text-base font-extrabold px-3 rounded mt-4 ${pnlData.netProfit >= 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-red-100 text-red-900'}`}>
-                <span>Laba / (Rugi) Bersih Operasional</span>
-                <span className="whitespace-nowrap">{fmtIDR(pnlData.netProfit)}</span>
-              </div>
-            </div>
-          </Card>
-        </div>
-      )}
 
       {/* TAB 3: LAPORAN PENJUALAN */}
       {subTab === "sales" && (
@@ -3608,8 +3470,8 @@ function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, 
     { id: "customers", label: "Master Pelanggan / Faskes" },
     { id: "purchases", label: "Modul Pembelian (PO/BPB)" },
     { id: "sales", label: "Modul Penjualan (SO/SJ)" },
-    { id: "finance", label: "Modul Finance & Kas" },
-    { id: "reports", label: "Laporan & Laba Rugi" },
+    { id: "finance", label: "Modul Finance, Kas & Keuangan (Laba Rugi, Akuntansi)" },
+    { id: "reports", label: "Laporan Operasional" },
     { id: "qa", label: "Review APJ / PJT (CDOB)" },
     { id: "settings", label: "Menu Pengaturan (Settings)" },
   ];
