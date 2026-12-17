@@ -1761,6 +1761,13 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
 
   /* 2. KONTRAST DI MODE GELAP */
   ${isDarkMode ? `
+    /* Scrollbar disamarkan di mode gelap: tipis, trek transparan, batang abu redup (naik sedikit saat di-hover) */
+    * { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.28) transparent; }
+    *::-webkit-scrollbar { width: 8px; height: 8px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-corner { background: transparent; }
+    *::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 8px; }
+    *::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
     .batch-chip {
       background-color: #1E293B !important;
       border-color: #334155 !important;
