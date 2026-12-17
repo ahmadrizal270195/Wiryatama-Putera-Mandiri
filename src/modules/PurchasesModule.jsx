@@ -991,8 +991,7 @@ function FakturPembelianTab({ savePaymentsOut, canPay, canSeePayments, products,
       ],
     };
   }
-  const [pInvMonthBy, setPInvMonthBy] = useState("paid");
-  const setMonthFilter = (v) => { setPInvMonth(v); if (v && pInvMonthBy === "paid") setPInvStatusFilter("LUNAS"); };
+  const setMonthFilter = (v) => setPInvMonth(v);
   const [pInvSortBy, setPInvSortBy] = useState("created_desc");
   const [pInvSearch, setPInvSearch] = useState("");
 
@@ -1057,9 +1056,7 @@ function FakturPembelianTab({ savePaymentsOut, canPay, canSeePayments, products,
 
         let matchMonth = true;
         if (pInvMonth) {
-          matchMonth = pInvMonthBy === "paid"
-            ? inv.isLunas && String(inv.paidDate || "").slice(0, 7) === pInvMonth
-            : String(inv.date || "").slice(0, 7) === pInvMonth;
+          matchMonth = String(inv.date || "").slice(0, 7) === pInvMonth;
         }
 
         return matchSearch && matchStatus && matchMonth;
@@ -1072,7 +1069,7 @@ function FakturPembelianTab({ savePaymentsOut, canPay, canSeePayments, products,
         if (pInvSortBy === "total_asc") return a.total - b.total;
         return 0;
       });
-  }, [pInvoices, pInvSearch, pInvStatusFilter, pInvSortBy, pInvMonth, pInvMonthBy, paymentsOut, suppliers, pInvoiceSisa, pInvoiceTotal, findName]);
+  }, [pInvoices, pInvSearch, pInvStatusFilter, pInvSortBy, pInvMonth, paymentsOut, suppliers, pInvoiceSisa, pInvoiceTotal, findName]);
 
   // Nomor faktur pembelian langsung ikut golongan item (OB / OK / AL)
   React.useEffect(() => {
@@ -1476,11 +1473,7 @@ function FakturPembelianTab({ savePaymentsOut, canPay, canSeePayments, products,
             <option value="LUNAS">Sudah Lunas</option>
           </Select>
           )}
-          <TextInput type="month" value={pInvMonth} onChange={(e) => setMonthFilter(e.target.value)} colorConfig={colorConfig} title="Filter bulan (kosongkan = semua)" />
-          <Select value={pInvMonthBy} onChange={(e) => setPInvMonthBy(e.target.value)} colorConfig={colorConfig}>
-            <option value="paid">Bulan dilunasi</option>
-            <option value="date">Bulan faktur</option>
-          </Select>
+          <TextInput type="month" value={pInvMonth} onChange={(e) => setMonthFilter(e.target.value)} colorConfig={colorConfig} title="Filter bulan faktur (kosongkan = semua). Faktur lunas per bulan: Finance > Riwayat Pembayaran > Faktur Lunas & Potongan" />
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -1512,7 +1505,7 @@ function FakturPembelianTab({ savePaymentsOut, canPay, canSeePayments, products,
       {pInvMonth && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs mb-2 no-print" style={{ color: colorConfig?.inkSoft }}>
           <span>
-            {pInvMonthBy === "paid" ? "Dilunasi" : "Faktur"} bulan <b style={{ color: colorConfig?.ink }}>{new Date(pInvMonth + "-01").toLocaleDateString("id-ID", { month: "long", year: "numeric" })}</b>: {processedPInvoices.length} faktur · total <b style={{ color: colorConfig?.ink }}>{fmtIDR(processedPInvoices.reduce((s, x) => s + (x.total || 0), 0))}</b>
+            Faktur bulan <b style={{ color: colorConfig?.ink }}>{new Date(pInvMonth + "-01").toLocaleDateString("id-ID", { month: "long", year: "numeric" })}</b>: {processedPInvoices.length} faktur · total <b style={{ color: colorConfig?.ink }}>{fmtIDR(processedPInvoices.reduce((s, x) => s + (x.total || 0), 0))}</b>
           </span>
           <button onClick={() => setPInvMonth("")} className="underline cursor-pointer" style={{ color: colorConfig?.accent }}>hapus filter bulan</button>
         </div>
