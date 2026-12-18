@@ -19,6 +19,7 @@ import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, Responsi
 import { computeBill, normalizeDeductions, legacyDiscountFields, cleanDeductions, itemsSubtotal, sisaTagihan } from "../billing";
 import { ItemsTable, DeductionsEditor, BillSummary, AddedBadge } from "../components/OrderEditor";
 import SearchableSelect from "../components/SearchableSelect";
+import { checkExpiry } from "../fefo";
 const withRowIds = (list) => (list || []).map((d, i) => ({ ...d, id: d.id && d.id !== "legacy" ? d.id : `ded-${Date.now().toString(36)}-${i}` }));
 
 // Helper Input Diskon Dwi-Mode (% / Rp)
@@ -687,7 +688,7 @@ function BPBTab({ products, suppliers, pos, batches, pReceipts, pInvoices, saveB
     if (firstPO) {
       const init = {};
       (firstPO.items || []).forEach((it, idx) => {
-        init[idx] = { qty: Math.max(0, it.qty - receivedQty(firstPO.id, it.productId)), batchNo: "", expiryDate: todayISO() };
+        init[idx] = { qty: Math.max(0, it.qty - receivedQty(firstPO.id, it.productId)), batchNo: "", expiryDate: "" };
       });
       setReceiveForm(init);
     } else setReceiveForm({});
@@ -700,7 +701,7 @@ function BPBTab({ products, suppliers, pos, batches, pReceipts, pInvoices, saveB
     const init = {};
     if (po) {
       (po.items || []).forEach((it, idx) => {
-        init[idx] = { qty: Math.max(0, it.qty - receivedQty(po.id, it.productId)), batchNo: "", expiryDate: todayISO() };
+        init[idx] = { qty: Math.max(0, it.qty - receivedQty(po.id, it.productId)), batchNo: "", expiryDate: "" };
       });
     }
     setReceiveForm(init);
@@ -718,6 +719,12 @@ function BPBTab({ products, suppliers, pos, batches, pReceipts, pInvoices, saveB
       if (rf && Number(rf.qty) > 0) {
         if (!rf.batchNo || !rf.expiryDate) {
           return notify("Lengkapi nomor batch dan tanggal expiry untuk semua item yang diterima", "danger");
+        }
+        {
+          const chk = checkExpiry(rf.expiryDate, date);
+          const pName = (products || []).find((x) => x.id === selectedPO.items[i].productId)?.name || "Produk";
+          if (chk.level === "error") return notify(`${pName} (batch ${rf.batchNo}): ${chk.message}`, "danger");
+          if (chk.level === "warn" && !confirm(`${pName} (batch ${rf.batchNo}): ${chk.message}.\n\nMasa simpan sudah pendek. Tetap terima barang ini?`)) return;
         }
         const it = selectedPO.items[i];
         const remaining = Math.max(0, it.qty - receivedQty(selectedPO.id, it.productId));
@@ -885,7 +892,7 @@ function BPBTab({ products, suppliers, pos, batches, pReceipts, pInvoices, saveB
                           </div>
                           <div>
                             <label className="text-[10px] block text-gray-500 tabular-nums">Exp Date</label>
-                            <TextInput type="date" value={receiveForm[i]?.expiryDate || todayISO()} onChange={(e) => setReceiveForm({ ...receiveForm, [i]: { ...receiveForm[i], expiryDate: e.target.value } })} colorConfig={colorConfig} />
+                            <TextInput type="date" value={receiveForm[i]?.expiryDate || ""} onChange={(e) => setReceiveForm({ ...receiveForm, [i]: { ...receiveForm[i], expiryDate: e.target.value } })} colorConfig={colorConfig} />
                           </div>
                         </div>
                       </div>
@@ -1139,7 +1146,7 @@ function FakturPembelianTab({ savePaymentsOut, canPay, canSeePayments, products,
     if (existing) {
       setItems(items.map((x) => x.productId === prod.id ? { ...x, qty: x.qty + 1 } : x));
     } else {
-      setItems([...items, { productId: prod.id, qty: 1, unitPrice: prod.sellPrice * 0.7, discountType: "percent", discountPercent: 0, batchNo: "", expiryDate: todayISO() }]);
+      setItems([...items, { productId: prod.id, qty: 1, unitPrice: prod.sellPrice * 0.7, discountType: "percent", discountPercent: 0, batchNo: "", expiryDate: "" }]);
     }
   }
 
@@ -1169,6 +1176,12 @@ function FakturPembelianTab({ savePaymentsOut, canPay, canSeePayments, products,
     if (!it.batchNo || !it.expiryDate) {
       const p = (products || []).find((x) => x.id === it.productId);
       return notify(`Lengkapi No. Batch & Exp Date untuk ${p?.name || "produk"}`, "danger");
+    }
+    {
+      const chk = checkExpiry(it.expiryDate, date || todayISO());
+      const p = (products || []).find((x) => x.id === it.productId);
+      if (chk.level === "error") return notify(`${p?.name || "Produk"} (batch ${it.batchNo}): ${chk.message}`, "danger");
+      if (chk.level === "warn" && !confirm(`${p?.name || "Produk"} (batch ${it.batchNo}): ${chk.message}.\n\nMasa simpan sudah pendek. Tetap terima barang ini?`)) return;
     }
   }
 
