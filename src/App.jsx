@@ -53,42 +53,42 @@ import { todayISO, toLocalDateStr, startOfMonthISO, isThisMonth, fmtDate, daysUn
 
 const THEME = {
   light: {
-    bg: "#F1F5F9",
+    bg: "#F3F6F5",
     surface: "#FFFFFF",     // Kotak dashboard berwarna putih di mode terang
     card: "#FFFFFF",
-    cardSoft: "#F8FAFC",
-    border: "#E2E8F0",
-    ink: "#1E293B",          // Teks gelap
-    inkSoft: "#64748B",
-    primary: "#059669",
-    primarySoft: "#ECFDF5",
+    cardSoft: "#F8FAF9",
+    border: "#E1E8E5",
+    ink: "#10241E",          // Teks gelap
+    inkSoft: "#5B6F68",
+    primary: "#0B6B50",
+    primarySoft: "#E3F3EC",
     sidebarBg: "#FFFFFF",    // Sidebar putih di mode terang (gaya WHISys)
-    accent: "#10B981",
-    danger: "#DC2626",
-    dangerSoft: "#FEF2F2",
-    warn: "#D97706",
-    warnSoft: "#FFFBEB",
-    good: "#059669",
-    goodSoft: "#ECFDF5",
+    accent: "#0B7A5B",
+    danger: "#B42318",
+    dangerSoft: "#FDEEEC",
+    warn: "#B45309",
+    warnSoft: "#FFF7E8",
+    good: "#0B6B50",
+    goodSoft: "#E3F3EC",
   },
   dark: {
-    bg: "#080D1A",          // Background paling luar
-    surface: "#0F172A",     // KUNCI: Kotak dashboard menjadi abu-abu gelap WHISys
-    card: "#0F172A",
-    cardSoft: "#1E293B",    // Container sekunder
-    border: "#1E293B",      // Border gelap halus
-    ink: "#F8FAFC",          // Teks angka & judul jadi putih terang jelas
-    inkSoft: "#94A3B8",      // Teks sekunder abu-abu
-    primary: "#00C48C",      // Emerald green
-    primarySoft: "rgba(0, 196, 140, 0.15)",
-    sidebarBg: "#0B101D",    // Sidebar dark slate
-    accent: "#10B981",
-    danger: "#EF4444",
-    dangerSoft: "rgba(239, 68, 68, 0.15)",
-    warn: "#F59E0B",
-    warnSoft: "rgba(245, 158, 11, 0.15)",
-    good: "#10B981",
-    goodSoft: "rgba(16, 185, 129, 0.15)",
+    bg: "#0A1114",          // Background paling luar
+    surface: "#111C21",     // KUNCI: Kotak dashboard menjadi abu-abu gelap WHISys
+    card: "#111C21",
+    cardSoft: "#172429",    // Container sekunder
+    border: "#1B2A30",      // Border gelap halus
+    ink: "#E6F0EC",          // Teks angka & judul jadi putih terang jelas
+    inkSoft: "#8FA8A0",      // Teks sekunder abu-abu
+    primary: "#3DDC97",      // Emerald green
+    primarySoft: "rgba(61, 220, 151, 0.14)",
+    sidebarBg: "#0D161A",    // Sidebar dark slate
+    accent: "#3DDC97",
+    danger: "#F87171",
+    dangerSoft: "rgba(248, 113, 113, 0.14)",
+    warn: "#F5B454",
+    warnSoft: "rgba(245, 180, 84, 0.14)",
+    good: "#3DDC97",
+    goodSoft: "rgba(61, 220, 151, 0.14)",
   }
 };
 
@@ -118,36 +118,36 @@ const DARK_FIXES_CSS = [
   // Permukaan terang -> kartu gelap
   darkRule([".bg-white", ".bg-gray-50", ".bg-gray-100", ".bg-slate-50", ".bg-slate-100",
     ...inlineBg("rgb(255, 255, 255)"), ...inlineBg("rgb(248, 250, 252)"), ...inlineBg("rgb(241, 245, 249)"), ...inlineBg("rgb(249, 250, 251)")],
-    "background-color: #0F172A !important; color: #F8FAFC !important; border-color: #1E293B !important;"),
-  darkRule([".bg-gray-200", ".bg-slate-200"], "background-color: #1E293B !important;"),
+    "background-color: #111C21 !important; color: #E6F0EC !important; border-color: #1B2A30 !important;"),
+  darkRule([".bg-gray-200", ".bg-slate-200"], "background-color: #172429 !important;"),
   // Latar berwarna lembut -> versi transparan
   darkRule([".bg-emerald-50", ".bg-emerald-100", ".bg-green-50", ...inlineBg("rgb(236, 253, 245)")], "background-color: rgba(16, 185, 129, 0.12) !important;"),
   darkRule([".bg-amber-50", ".bg-amber-100", ".bg-yellow-50", ...inlineBg("rgb(255, 251, 235)"), ...inlineBg("rgb(254, 243, 199)")], "background-color: rgba(245, 158, 11, 0.12) !important;"),
   darkRule([".bg-red-50", ".bg-red-100", ...inlineBg("rgb(254, 242, 242)")], "background-color: rgba(239, 68, 68, 0.12) !important;"),
   darkRule([".bg-blue-50", ".bg-indigo-50"], "background-color: rgba(59, 130, 246, 0.12) !important;"),
   // Header tabel
-  darkRule(["table thead tr"], "background-color: #1E293B !important;"),
-  darkRule(["table thead th", "table thead th *"], "color: #34D399 !important; font-weight: 700 !important;"),
+  darkRule(["table thead tr"], "background-color: #172429 !important;"),
+  darkRule(["table thead th", "table thead th *"], "color: #6EF0B5 !important; font-weight: 700 !important;"),
   // Teks gelap -> terang
   darkRule([".text-black", ".text-gray-900", ".text-gray-800", ".text-gray-700", ".text-slate-900", ".text-slate-800", ".text-slate-700",
     ...inlineColor("rgb(0, 0, 0)"), ...inlineColor("rgb(15, 23, 42)"), ...inlineColor("rgb(17, 24, 39)"), ...inlineColor("rgb(31, 41, 55)"),
     ...inlineColor("rgb(30, 41, 59)"), ...inlineColor("rgb(51, 65, 85)"), ...inlineColor("rgb(55, 65, 81)")],
-    "color: #F1F5F9 !important;"),
-  darkRule([".text-gray-600", ".text-slate-600", ...inlineColor("rgb(71, 85, 105)"), ...inlineColor("rgb(75, 85, 99)")], "color: #CBD5E1 !important;"),
-  darkRule([".text-gray-500", ".text-gray-400", ".text-slate-500", ".text-slate-400", ...inlineColor("rgb(100, 116, 139)"), ...inlineColor("rgb(107, 114, 128)")], "color: #94A3B8 !important;"),
+    "color: #E6F0EC !important;"),
+  darkRule([".text-gray-600", ".text-slate-600", ...inlineColor("rgb(71, 85, 105)"), ...inlineColor("rgb(75, 85, 99)")], "color: #B7CBC4 !important;"),
+  darkRule([".text-gray-500", ".text-gray-400", ".text-slate-500", ".text-slate-400", ...inlineColor("rgb(100, 116, 139)"), ...inlineColor("rgb(107, 114, 128)")], "color: #8FA8A0 !important;"),
   // Teks berwarna gelap -> versi terang
-  darkRule([".text-emerald-700", ".text-emerald-800", ".text-emerald-900", ".text-green-700", ".text-green-800", ...inlineColor("rgb(6, 95, 70)"), ...inlineColor("rgb(4, 120, 87)"), ...inlineColor("rgb(5, 150, 105)")], "color: #34D399 !important;"),
-  darkRule([".text-amber-700", ".text-amber-800", ".text-amber-900", ...inlineColor("rgb(180, 83, 9)"), ...inlineColor("rgb(146, 64, 14)"), ...inlineColor("rgb(217, 119, 6)")], "color: #FBBF24 !important;"),
+  darkRule([".text-emerald-700", ".text-emerald-800", ".text-emerald-900", ".text-green-700", ".text-green-800", ...inlineColor("rgb(6, 95, 70)"), ...inlineColor("rgb(4, 120, 87)"), ...inlineColor("rgb(5, 150, 105)")], "color: #6EF0B5 !important;"),
+  darkRule([".text-amber-700", ".text-amber-800", ".text-amber-900", ...inlineColor("rgb(180, 83, 9)"), ...inlineColor("rgb(146, 64, 14)"), ...inlineColor("rgb(217, 119, 6)")], "color: #F5B454 !important;"),
   darkRule([".text-red-500", ".text-red-600", ".text-red-700", ".text-red-900", ...inlineColor("rgb(220, 38, 38)"), ...inlineColor("rgb(185, 28, 28)")], "color: #F87171 !important;"),
   darkRule([".text-blue-600", ".text-blue-700", ".text-indigo-600", ".text-indigo-700"], "color: #93C5FD !important;"),
   // Warna dasar: teks yang nggak punya warna sendiri (td, p, li, label, ...) mewarisi ini
-  `.main-container { color: #E2E8F0; }`,
+  `.main-container { color: #D5E3DE; }`,
   darkRule(["h1:not([style*='color'])", "h2:not([style*='color'])", "h3:not([style*='color'])", "h4:not([style*='color'])", "h5:not([style*='color'])", "h6:not([style*='color'])"],
-    "color: #F8FAFC !important;"),
+    "color: #E6F0EC !important;"),
   // Garis
-  darkRule([".border-gray-100", ".border-gray-200", ".border-gray-300", ".border-gray-800", ".border-slate-200", ".border-emerald-200", ".border-amber-200", "table tbody tr", "div[style*='border-bottom']", "hr"], "border-color: #1E293B !important;"),
+  darkRule([".border-gray-100", ".border-gray-200", ".border-gray-300", ".border-gray-800", ".border-slate-200", ".border-emerald-200", ".border-amber-200", "table tbody tr", "div[style*='border-bottom']", "hr"], "border-color: #1B2A30 !important;"),
   // Badge bulat tanpa warna sendiri
-  darkRule(["span.rounded-full:not([style])"], "background-color: #1E293B !important; color: #34D399 !important; border: 1px solid #34D399 !important;"),
+  darkRule(["span.rounded-full:not([style])"], "background-color: #172429 !important; color: #6EF0B5 !important; border: 1px solid #6EF0B5 !important;"),
   // Dokumen cetak di layar tetap putih seperti kertas
   `[id^="printable-"] { background-color: #FFFFFF !important; color: #1F2937 !important; }`,
 ].join("\n");
@@ -1695,7 +1695,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
   }
 
   return (
-    <div style={{ background: APP_COLOR.bg, color: APP_COLOR.ink, minHeight: "100vh", fontFamily: "ui-sans-serif, system-ui, sans-serif" }} className="flex flex-col md:flex-row min-h-screen relative transition-colors duration-300">
+    <div style={{ background: APP_COLOR.bg, color: APP_COLOR.ink, minHeight: "100vh", fontFamily: "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif" }} className="flex flex-col md:flex-row min-h-screen relative transition-colors duration-300">
 
       <style>{`
 
@@ -1769,49 +1769,49 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
     *::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 8px; }
     *::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
     .batch-chip {
-      background-color: #1E293B !important;
-      border-color: #334155 !important;
-      color: #F8FAFC !important;
+      background-color: #172429 !important;
+      border-color: #2A3E45 !important;
+      color: #E6F0EC !important;
     }
     .batch-chip .batch-no {
-      color: #34D399 !important;
+      color: #6EF0B5 !important;
     }
     .batch-chip .batch-qty {
-      color: #F8FAFC !important;
+      color: #E6F0EC !important;
       font-weight: 700 !important;
     }
     .batch-chip .batch-exp {
-      color: #94A3B8 !important;
+      color: #8FA8A0 !important;
     }
 
     ${DARK_FIXES_CSS}
 
     /* FIX INPUT FIELD MODE GELAP */
     input, select, textarea {
-      background-color: #0F172A !important;
-      color: #F8FAFC !important;
-      border-color: #334155 !important;
+      background-color: #111C21 !important;
+      color: #E6F0EC !important;
+      border-color: #2A3E45 !important;
     }
 
     input::placeholder, textarea::placeholder {
-      color: #64748B !important;
+      color: #6F8982 !important;
     }
 
     select option {
-      background-color: #0F172A !important;
-      color: #F8FAFC !important;
+      background-color: #111C21 !important;
+      color: #E6F0EC !important;
     }
   ` : `
     /* FIX INPUT FIELD MODE TERANG */
     input, select, textarea {
       background-color: #FFFFFF !important;
-      color: #1E293B !important;
-      border-color: #E2E8F0 !important;
+      color: #10241E !important;
+      border-color: #D6E0DC !important;
     }
 
     select option {
       background-color: #FFFFFF !important;
-      color: #1E293B !important;
+      color: #10241E !important;
     }
 
     table tbody tr:hover {
@@ -1880,11 +1880,11 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       {/* HEADER HP / MOBILE NAV BAR */}
       {isMobile && (
         <div className="flex items-center justify-between gap-2 px-3 py-2.5 sticky top-0 z-30 border-b no-print"
-          style={{ background: isDarkMode ? "#0F172A" : "#FFFFFF", borderColor: APP_COLOR.border, boxShadow: "0 1px 3px rgba(15,23,42,0.06)" }}>
+          style={{ background: isDarkMode ? "#0D161A" : "#FFFFFF", borderColor: APP_COLOR.border, boxShadow: "0 1px 3px rgba(15,23,42,0.06)" }}>
           <div className="flex items-center gap-2 min-w-0">
             <img src={companyProfile.logoUrl} alt="Logo" className="h-8 w-8 rounded-md object-contain bg-white shrink-0" style={{ border: `1px solid ${APP_COLOR.border}` }} />
             <div className="min-w-0">
-              <div className="font-bold text-sm leading-tight break-words" style={{ color: isDarkMode ? "#34D399" : "#059669" }}>{companyProfile.name}</div>
+              <div className="font-bold text-sm leading-tight break-words" style={{ color: isDarkMode ? "#6EF0B5" : "#0B6B50" }}>{companyProfile.name}</div>
               <div className="text-[10px] tracking-wider" style={{ color: APP_COLOR.inkSoft }}>ERP SYSTEM</div>
             </div>
 
@@ -1903,7 +1903,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer text-white"
-              style={{ background: "#059669" }}
+              style={{ background: "#0B6B50" }}
               title={mobileMenuOpen ? "Tutup menu" : "Buka menu"}
               aria-label="Menu"
             >
@@ -1917,9 +1917,9 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       {(() => {
         const collapsed = sidebarCollapsed && !isMobile;
         const SB = {
-          bg: isDarkMode ? "#0F172A" : "#FFFFFF",
-          border: isDarkMode ? "#1E293B" : "#E2E8F0",
-          title: isDarkMode ? "#64748B" : "#94A3B8",
+          bg: isDarkMode ? "#0D161A" : "#FFFFFF",
+          border: isDarkMode ? "#1B2A30" : "#E1E8E5",
+          title: isDarkMode ? "#8FA8A0" : "#5B6F68",
         };
         const GROUPS = [
           { title: "Utama", ids: ["dashboard"] },
@@ -1974,7 +1974,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
                 <img src={companyProfile.logoUrl} alt="Logo" className="w-10 h-10 rounded-lg object-contain bg-white shrink-0 shadow-sm" style={{ border: `1px solid ${SB.border}` }} />
                 {!collapsed && (
                   <div className="min-w-0">
-                    <div className="font-bold text-sm leading-tight break-words" style={{ color: isDarkMode ? "#34D399" : "#059669" }}>{companyProfile.name}</div>
+                    <div className="font-bold text-sm leading-tight break-words" style={{ color: isDarkMode ? "#6EF0B5" : "#0B6B50" }}>{companyProfile.name}</div>
                     <div className="text-[11px] tracking-wider mt-0.5" style={{ color: APP_COLOR.inkSoft }}>ERP SYSTEM</div>
                   </div>
                 )}
@@ -2086,7 +2086,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
         {/* DASHBOARD */}
         {tab === "dashboard" && (
           currentUserAccess.includes("dashboard") ? (
-            <Dashboard {...{ products, batches, pos, sos, suppliers, customers, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue: () => { PENDING_REPORT_SUBTAB = "nilai_stok"; setTab("reports"); } }} />
+            <Dashboard {...{ products, batches, pos, sos, suppliers, customers, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue: () => { PENDING_REPORT_SUBTAB = "nilai_stok"; setTab("reports"); }, onNavigate: setTab, canSales: currentUserAccess.includes("sales"), canPurchases: currentUserAccess.includes("purchases") }} />
           ) : <AccessDenied />
         )}
         {/* PRODUK */}
@@ -2315,14 +2315,24 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
 }
 
 // ---------- DASHBOARD ----------
-function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, suppliers, customers, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue }) {
+function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, suppliers, customers, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue, onNavigate, canSales, canPurchases }) {
   const recentPOs = [...(pos || [])].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
   const recentSOs = [...(sos || [])].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
 
   return (
     <div>
-      <Eyebrow>Ringkasan bisnis</Eyebrow>
-      <h2 className="text-xl font-semibold mb-5" style={{ color: APP_COLOR.ink }}>Dashboard ERP</h2>
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+        <div>
+          <Eyebrow>Ringkasan bisnis</Eyebrow>
+          <h2 className="text-xl sm:text-2xl font-extrabold" style={{ color: APP_COLOR.ink }}>Dashboard ERP</h2>
+        </div>
+        {(canSales || canPurchases) && onNavigate && (
+          <div className="flex flex-wrap gap-2 no-print">
+            {canSales && <button type="button" onClick={() => onNavigate("sales")} className="px-4 min-h-[44px] rounded-xl text-sm font-bold cursor-pointer" style={{ background: APP_COLOR.primary, color: APP_COLOR.bg === THEME.dark.bg ? "#06241A" : "#fff" }}>Ke Penjualan</button>}
+            {canPurchases && <button type="button" onClick={() => onNavigate("purchases")} className="px-4 min-h-[44px] rounded-xl text-sm font-bold cursor-pointer" style={{ background: APP_COLOR.cardSoft, color: APP_COLOR.ink, border: `1px solid ${APP_COLOR.border}` }}>Ke Pembelian</button>}
+          </div>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
         <Card>
@@ -2342,11 +2352,11 @@ function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, e
   <div className="text-lg sm:text-2xl tabular-nums font-semibold break-words" style={{ color: APP_COLOR.good }}>{fmtIDR(totalStockValue)}</div>
 </Card>
 )}
-        <Card style={{ borderColor: lowStock.length ? APP_COLOR.warn : APP_COLOR.border }}>
+        <Card style={{ background: lowStock.length ? APP_COLOR.warnSoft : undefined, borderColor: lowStock.length ? "transparent" : APP_COLOR.border }}>
           <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Stok Menipis</div>
           <div className="text-2xl tabular-nums font-semibold" style={{ color: lowStock.length ? APP_COLOR.warn : APP_COLOR.ink }}>{lowStock.length}</div>
         </Card>
-        <Card style={{ borderColor: (nearExpiry.length || expired.length) ? APP_COLOR.danger : APP_COLOR.border }}>
+        <Card style={{ background: (nearExpiry.length || expired.length) ? APP_COLOR.dangerSoft : undefined, borderColor: (nearExpiry.length || expired.length) ? "transparent" : APP_COLOR.border }}>
           <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Mendekati / Lewat Exp</div>
           <div className="text-2xl tabular-nums font-semibold" style={{ color: (nearExpiry.length || expired.length) ? APP_COLOR.danger : APP_COLOR.ink }}>{nearExpiry.length + expired.length}</div>
         </Card>
@@ -2373,7 +2383,7 @@ function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, e
         <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Kas Keluar</div>
         <div className="text-lg tabular-nums font-semibold" style={{ color: APP_COLOR.danger }}>{fmtIDR(cashOutMonth)}</div>
       </Card>
-      <Card style={{ borderColor: grossProfitMonth >= 0 ? APP_COLOR.good : APP_COLOR.danger }}>
+      <Card style={{ background: grossProfitMonth >= 0 ? APP_COLOR.goodSoft : APP_COLOR.dangerSoft, borderColor: "transparent" }}>
         <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Laba Kotor (Margin)</div>
         <div className="text-lg tabular-nums font-semibold" style={{ color: grossProfitMonth >= 0 ? APP_COLOR.good : APP_COLOR.danger }}>{fmtIDR(grossProfitMonth)}</div>
       </Card>
