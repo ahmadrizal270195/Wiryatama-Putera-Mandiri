@@ -171,7 +171,7 @@ const DEFAULT_COMPANY_PROFILE = {
   contact: "Email: wiryatamadentalsupply@yahoo.co.id | Telp: (021) 7437964 / WA: 0815-1003-7199",
   whatsapp: "62817773791",
   npwp: "95.146.576.4-448.000",
-  logoUrl: "https://i.imgur.com/EfI1R4p.jpeg",
+  logoUrl: "/logo-full.png",
   // LINK GAMBAR TTD & STEMPEL DIBUAT TRANSPARAN (PNG)
   stampUrl: "https://i.imgur.com/GhQ8U3T.jpeg", // Ganti dengan link Imgur/Drive gambar ttd + stempel PT WPM
   pjtName: "KOMALA SARI", // Nama PJT / Apoteker Penanggung Jawab 
@@ -183,10 +183,14 @@ const DEFAULT_COMPANY_PROFILE = {
   paymentNotes: "Pembayaran dianggap sah apabila uang telah masuk ke rekening atas nama PT Wiryatama Putera Mandiri."
 };
 
+// Logo lama (imgur, berlatar putih) diganti otomatis ke file logo transparan di folder public.
+const OLD_LOGO_URLS = ["https://i.imgur.com/EfI1R4p.jpeg", "https://i.imgur.com/EfI1R4p.jpg", "https://i.imgur.com/EfI1R4p.png"];
+const fixLogo = (o) => (o && OLD_LOGO_URLS.includes(o.logoUrl) ? { ...o, logoUrl: "/logo-full.png" } : o);
+
 const getInitialCompanyProfile = () => {
   try {
     const saved = typeof localStorage !== "undefined" ? localStorage.getItem("erp-company-profile") : null;
-    if (saved) return { ...DEFAULT_COMPANY_PROFILE, ...JSON.parse(saved) };
+    if (saved) return { ...DEFAULT_COMPANY_PROFILE, ...fixLogo(JSON.parse(saved)) };
   } catch (_) {}
   return { ...DEFAULT_COMPANY_PROFILE };
 };
@@ -1161,8 +1165,8 @@ function PharmaERP({ userEmail, onLogout }) {
       (v) => {
         setPaymentSettings(v);
         if (v && !Array.isArray(v) && v.companyProfile) {
-          Object.assign(COMPANY_PROFILE, v.companyProfile);
-          setCompanyProfile({ ...DEFAULT_COMPANY_PROFILE, ...v.companyProfile });
+          Object.assign(COMPANY_PROFILE, fixLogo(v.companyProfile));
+          setCompanyProfile({ ...DEFAULT_COMPANY_PROFILE, ...fixLogo(v.companyProfile) });
           try { localStorage.setItem("erp-company-profile", JSON.stringify(v.companyProfile)); } catch (_) {}
         }
       },
@@ -1868,7 +1872,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
         <div className="flex items-center justify-between gap-2 px-3 py-2.5 sticky top-0 z-30 border-b no-print"
           style={{ background: isDarkMode ? "#0D161A" : "#FFFFFF", borderColor: APP_COLOR.border, boxShadow: "0 1px 3px rgba(15,23,42,0.06)" }}>
           <div className="flex items-center gap-2 min-w-0">
-            <img src={companyProfile.logoUrl} alt="Logo" className="h-8 w-8 rounded-md object-contain bg-white shrink-0" style={{ border: `1px solid ${APP_COLOR.border}` }} />
+            <img src="/logo-mark.png" alt="Logo" className="h-9 w-9 object-contain shrink-0" />
             <div className="min-w-0">
               <div className="font-bold text-sm leading-tight break-words" style={{ color: isDarkMode ? "#6EF0B5" : "#0B6B50" }}>{companyProfile.name}</div>
               <div className="text-[10px] tracking-wider" style={{ color: APP_COLOR.inkSoft }}>ERP SYSTEM</div>
@@ -1957,7 +1961,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
             {/* Header: logo + nama perusahaan (di bawah motif oranye) */}
             <div className={`relative shrink-0 ${collapsed ? "px-2 pt-4" : "px-4 pt-11"}`}>
               <div className={`flex items-center gap-3 pb-4 mb-3 border-b ${collapsed ? "justify-center pt-4" : "px-1"}`} style={{ borderColor: SB.border }}>
-                <img src={companyProfile.logoUrl} alt="Logo" className="w-10 h-10 rounded-lg object-contain bg-white shrink-0 shadow-sm" style={{ border: `1px solid ${SB.border}` }} />
+                <img src="/logo-mark.png" alt="Logo" className="w-10 h-10 object-contain shrink-0" />
                 {!collapsed && (
                   <div className="min-w-0">
                     <div className="font-bold text-sm leading-tight break-words" style={{ color: isDarkMode ? "#6EF0B5" : "#0B6B50" }}>{companyProfile.name}</div>
@@ -3383,7 +3387,7 @@ function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, 
   // State Profile Perusahaan
   const [companyForm, setCompanyForm] = useState(() => {
     const saved = localStorage.getItem("erp-company-profile");
-    return saved ? JSON.parse(saved) : (typeof COMPANY_PROFILE !== "undefined" ? { ...COMPANY_PROFILE } : {});
+    return saved ? fixLogo(JSON.parse(saved)) : (typeof COMPANY_PROFILE !== "undefined" ? { ...COMPANY_PROFILE } : {});
   });
 
   // State User Management
@@ -3445,8 +3449,8 @@ function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, 
       setAutoBackupEnabled(!!settings.autoBackupEnabled);
       setAutoBackupInfo({ lastAutoBackupAt: settings.lastAutoBackupAt || null, backupDates: settings.backupDates || [] });
       if (settings.companyProfile) {
-        setCompanyForm((prev) => ({ ...prev, ...settings.companyProfile }));
-        Object.assign(COMPANY_PROFILE, settings.companyProfile);
+        setCompanyForm((prev) => ({ ...prev, ...fixLogo(settings.companyProfile) }));
+        Object.assign(COMPANY_PROFILE, fixLogo(settings.companyProfile));
         try { localStorage.setItem("erp-company-profile", JSON.stringify(settings.companyProfile)); } catch (_) {}
       }
     })();
