@@ -11,7 +11,7 @@ import {
   AlertTriangle, Plus, X, Trash2, Search, Boxes, ArrowUpRight, ArrowDownRight,
   Loader2, Calendar, Printer, Wallet, Receipt, CreditCard, PiggyBank, BarChart3, Landmark,
   FileText, LogOut, Phone, Mail, MapPin, ShieldCheck, ArrowRight, Lock, MessageSquare, ShieldAlert, Download, Upload,
-  Moon, Sun, ChevronLeft, ChevronRight, Menu as MenuIcon, Database, SlidersHorizontal, ChevronDown, ClipboardCheck, History
+  Moon, Sun, Bell, ChevronLeft, ChevronRight, Menu as MenuIcon, Database, SlidersHorizontal, ChevronDown, ClipboardCheck, History
 } from "lucide-react";
 import { 
   auth, 
@@ -1921,7 +1921,6 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
         const sections = GROUPS.map((g) => ({ ...g, items: NAV.filter((n) => g.ids.includes(n.id)) }));
         const others = NAV.filter((n) => !grouped.has(n.id));
         if (others.length) sections[sections.length - 1].items.push(...others);
-        const hasAlert = lowStock.length > 0 || nearExpiry.length > 0 || expired.length > 0;
         const syncColor = syncState === "error" ? "#EF4444" : syncState === "syncing" ? "#F59E0B" : "#10B981";
         const syncText = syncState === "syncing" ? "Menyinkron..." : syncState === "error" ? "Gagal sync" : `Tersinkron ${new Date(lastSync).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`;
         return (
@@ -2008,31 +2007,8 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
 
             {/* Footer: peringatan stok, tema, sinkron, akun */}
             <div className={`relative shrink-0 ${collapsed ? "px-2 pb-4" : isMobile ? "px-4 pb-4" : "px-4 pb-12"} pt-3 space-y-2`}>
-              {hasAlert && (
-                <button
-                  type="button"
-                  onClick={() => { setTab("stock"); if (isMobile) setMobileMenuOpen(false); }}
-                  title={`${lowStock.length} produk stok menipis\n${nearExpiry.length} batch mendekati exp\n${expired.length} batch kedaluwarsa`}
-                  className={`w-full flex items-center gap-1.5 rounded-lg border text-xs font-medium cursor-pointer ${collapsed ? "justify-center py-2" : "px-2.5 py-2"}`}
-                  style={{ background: isDarkMode ? "rgba(245,158,11,0.10)" : "#FFFBEB", borderColor: isDarkMode ? "rgba(245,158,11,0.3)" : "#FDE68A", color: isDarkMode ? "#FCD34D" : "#B45309" }}
-                >
-                  <AlertTriangle size={14} className="shrink-0" />
-                  {!collapsed && <span className="truncate">{lowStock.length + nearExpiry.length + expired.length} peringatan stok & exp</span>}
-                </button>
-              )}
-
               <div className="rounded-lg border p-2 space-y-2" style={{ background: SB.bg, borderColor: SB.border }}>
                 <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "justify-between gap-2"}`}>
-                  <button
-                    type="button"
-                    onClick={toggleTheme}
-                    className="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium cursor-pointer hover:bg-emerald-500/10"
-                    style={{ color: APP_COLOR.inkSoft }}
-                    title={isDarkMode ? "Ganti ke Mode Terang" : "Ganti ke Mode Gelap"}
-                  >
-                    {isDarkMode ? <Sun size={14} className="text-amber-400" /> : <Moon size={14} className="text-indigo-500" />}
-                    {!collapsed && (isDarkMode ? "Mode Terang" : "Mode Gelap")}
-                  </button>
                   <div className="flex items-center gap-1.5 text-[11px]" style={{ color: APP_COLOR.inkSoft }} title={syncText}>
                     <div className="w-1.5 h-1.5 rounded-full" style={{ background: syncColor }} />
                     {!collapsed && <span>{syncState === "error" ? "Gagal sync" : syncState === "syncing" ? "Sync..." : "Online"}</span>}
@@ -2076,7 +2052,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
         {/* DASHBOARD */}
         {tab === "dashboard" && (
           currentUserAccess.includes("dashboard") ? (
-            <Dashboard {...{ products, batches, pos, sos, suppliers, customers, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue: () => { PENDING_REPORT_SUBTAB = "nilai_stok"; setTab("reports"); }, onNavigate: setTab, canSales: currentUserAccess.includes("sales"), canPurchases: currentUserAccess.includes("purchases") }} />
+            <Dashboard {...{ products, batches, pos, sos, suppliers, customers, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue: () => { PENDING_REPORT_SUBTAB = "nilai_stok"; setTab("reports"); }, alertCount: lowStock.length + nearExpiry.length + expired.length, alertTitle: `${lowStock.length} produk stok menipis\n${nearExpiry.length} batch mendekati exp\n${expired.length} batch kedaluwarsa`, onOpenAlerts: () => setTab("stock"), isDarkMode, onToggleTheme: toggleTheme }} />
           ) : <AccessDenied />
         )}
         {/* PRODUK */}
@@ -2305,7 +2281,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
 }
 
 // ---------- DASHBOARD ----------
-function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, suppliers, customers, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue, onNavigate, canSales, canPurchases }) {
+function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, suppliers, customers, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue, alertCount, alertTitle, onOpenAlerts, isDarkMode, onToggleTheme }) {
   const recentPOs = [...(pos || [])].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
   const recentSOs = [...(sos || [])].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
 
@@ -2316,12 +2292,19 @@ function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, e
           <Eyebrow>Ringkasan bisnis</Eyebrow>
           <h2 className="text-xl sm:text-2xl font-extrabold" style={{ color: APP_COLOR.ink }}>Dashboard ERP</h2>
         </div>
-        {(canSales || canPurchases) && onNavigate && (
-          <div className="flex flex-wrap gap-2 no-print">
-            {canSales && <button type="button" onClick={() => onNavigate("sales")} className="px-4 min-h-[44px] rounded-xl text-sm font-bold cursor-pointer" style={{ background: APP_COLOR.primary, color: APP_COLOR.bg === THEME.dark.bg ? "#06241A" : "#fff" }}>Ke Penjualan</button>}
-            {canPurchases && <button type="button" onClick={() => onNavigate("purchases")} className="px-4 min-h-[44px] rounded-xl text-sm font-bold cursor-pointer" style={{ background: APP_COLOR.cardSoft, color: APP_COLOR.ink, border: `1px solid ${APP_COLOR.border}` }}>Ke Pembelian</button>}
-          </div>
-        )}
+        <div className="flex items-center gap-2 no-print">
+          {onOpenAlerts && (
+            <button type="button" onClick={onOpenAlerts} title={alertTitle} aria-label={`Peringatan stok dan kedaluwarsa: ${alertCount}`} className="relative w-11 h-11 rounded-xl border flex items-center justify-center cursor-pointer" style={{ background: APP_COLOR.cardSoft, borderColor: APP_COLOR.border, color: alertCount > 0 ? APP_COLOR.warn : APP_COLOR.inkSoft }}>
+              <Bell size={19} />
+              {alertCount > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold flex items-center justify-center tabular-nums" style={{ background: APP_COLOR.danger, color: "#fff" }}>{alertCount > 99 ? "99+" : alertCount}</span>}
+            </button>
+          )}
+          {onToggleTheme && (
+            <button type="button" onClick={onToggleTheme} title={isDarkMode ? "Ganti ke Mode Terang" : "Ganti ke Mode Gelap"} aria-label={isDarkMode ? "Ganti ke Mode Terang" : "Ganti ke Mode Gelap"} className="w-11 h-11 rounded-xl border flex items-center justify-center cursor-pointer" style={{ background: APP_COLOR.cardSoft, borderColor: APP_COLOR.border }}>
+              {isDarkMode ? <Sun size={19} className="text-amber-400" /> : <Moon size={19} className="text-indigo-500" />}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
@@ -2333,13 +2316,13 @@ function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, e
   <button type="button" onClick={onOpenStockValue} className="text-left cursor-pointer" title="Lihat rincian nilai stok">
     <Card>
       <div className="text-xs mb-1 flex items-center justify-between gap-2" style={{ color: APP_COLOR.inkSoft }}>Nilai Stok <span style={{ color: APP_COLOR.primary }}>Rincian &rsaquo;</span></div>
-      <div className="text-lg sm:text-2xl tabular-nums font-semibold break-words" style={{ color: APP_COLOR.good }}>{fmtIDR(totalStockValue)}</div>
+      <div className="text-lg sm:text-xl xl:text-2xl tabular-nums font-semibold whitespace-nowrap" style={{ color: APP_COLOR.good }}>{fmtIDR(totalStockValue)}</div>
     </Card>
   </button>
 ) : (
 <Card>
   <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Nilai Stok</div>
-  <div className="text-lg sm:text-2xl tabular-nums font-semibold break-words" style={{ color: APP_COLOR.good }}>{fmtIDR(totalStockValue)}</div>
+  <div className="text-lg sm:text-xl xl:text-2xl tabular-nums font-semibold whitespace-nowrap" style={{ color: APP_COLOR.good }}>{fmtIDR(totalStockValue)}</div>
 </Card>
 )}
         <Card style={{ background: lowStock.length ? APP_COLOR.warnSoft : undefined, borderColor: lowStock.length ? "transparent" : APP_COLOR.border }}>
