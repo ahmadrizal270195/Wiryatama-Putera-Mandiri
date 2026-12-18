@@ -2310,28 +2310,28 @@ function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, e
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
         <Card>
   <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Total SKU</div>
-  <div className="text-2xl tabular-nums font-semibold" style={{ color: APP_COLOR.good }}>{(products || []).length}</div>
+  <div className="text-2xl tabular-nums font-extrabold" style={{ color: APP_COLOR.good }}>{(products || []).length}</div>
 </Card>
 {isFinanceOrAdmin && onOpenStockValue ? (
   <button type="button" onClick={onOpenStockValue} className="text-left cursor-pointer" title="Lihat rincian nilai stok">
     <Card>
       <div className="text-xs mb-1 flex items-center justify-between gap-2" style={{ color: APP_COLOR.inkSoft }}>Nilai Stok <span style={{ color: APP_COLOR.primary }}>Rincian &rsaquo;</span></div>
-      <div className="text-lg sm:text-xl xl:text-2xl tabular-nums font-semibold whitespace-nowrap" style={{ color: APP_COLOR.good }}>{fmtIDR(totalStockValue)}</div>
+      <div className="text-lg sm:text-xl xl:text-2xl tabular-nums font-extrabold whitespace-nowrap" style={{ color: APP_COLOR.good }}>{fmtIDR(totalStockValue)}</div>
     </Card>
   </button>
 ) : (
 <Card>
   <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Nilai Stok</div>
-  <div className="text-lg sm:text-xl xl:text-2xl tabular-nums font-semibold whitespace-nowrap" style={{ color: APP_COLOR.good }}>{fmtIDR(totalStockValue)}</div>
+  <div className="text-lg sm:text-xl xl:text-2xl tabular-nums font-extrabold whitespace-nowrap" style={{ color: APP_COLOR.good }}>{fmtIDR(totalStockValue)}</div>
 </Card>
 )}
         <Card style={{ background: lowStock.length ? APP_COLOR.warnSoft : undefined, borderColor: lowStock.length ? "transparent" : APP_COLOR.border }}>
           <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Stok Menipis</div>
-          <div className="text-2xl tabular-nums font-semibold" style={{ color: lowStock.length ? APP_COLOR.warn : APP_COLOR.ink }}>{lowStock.length}</div>
+          <div className="text-2xl tabular-nums font-extrabold" style={{ color: lowStock.length ? APP_COLOR.warn : APP_COLOR.ink }}>{lowStock.length}</div>
         </Card>
         <Card style={{ background: (nearExpiry.length || expired.length) ? APP_COLOR.dangerSoft : undefined, borderColor: (nearExpiry.length || expired.length) ? "transparent" : APP_COLOR.border }}>
           <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Mendekati / Lewat Exp</div>
-          <div className="text-2xl tabular-nums font-semibold" style={{ color: (nearExpiry.length || expired.length) ? APP_COLOR.danger : APP_COLOR.ink }}>{nearExpiry.length + expired.length}</div>
+          <div className="text-2xl tabular-nums font-extrabold" style={{ color: (nearExpiry.length || expired.length) ? APP_COLOR.danger : APP_COLOR.ink }}>{nearExpiry.length + expired.length}</div>
         </Card>
       </div>
 
@@ -2342,23 +2342,23 @@ function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, e
     <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6 dash-fin">
       <Card>
         <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Piutang (AR)</div>
-        <div className="text-lg tabular-nums font-semibold" style={{ color: APP_COLOR.warn }}>{fmtIDR(arOutstanding)}</div>
+        <div className="text-lg tabular-nums font-extrabold" style={{ color: APP_COLOR.warn }}>{fmtIDR(arOutstanding)}</div>
       </Card>
       <Card>
         <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Hutang (AP)</div>
-        <div className="text-lg tabular-nums font-semibold" style={{ color: APP_COLOR.danger }}>{fmtIDR(apOutstanding)}</div>
+        <div className="text-lg tabular-nums font-extrabold" style={{ color: APP_COLOR.danger }}>{fmtIDR(apOutstanding)}</div>
       </Card>
       <Card>
         <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Kas Masuk</div>
-        <div className="text-lg tabular-nums font-semibold" style={{ color: APP_COLOR.good }}>{fmtIDR(cashInMonth)}</div>
+        <div className="text-lg tabular-nums font-extrabold" style={{ color: APP_COLOR.good }}>{fmtIDR(cashInMonth)}</div>
       </Card>
       <Card>
         <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Kas Keluar</div>
-        <div className="text-lg tabular-nums font-semibold" style={{ color: APP_COLOR.danger }}>{fmtIDR(cashOutMonth)}</div>
+        <div className="text-lg tabular-nums font-extrabold" style={{ color: APP_COLOR.danger }}>{fmtIDR(cashOutMonth)}</div>
       </Card>
       <Card style={{ background: grossProfitMonth >= 0 ? APP_COLOR.goodSoft : APP_COLOR.dangerSoft, borderColor: "transparent" }}>
         <div className="text-xs mb-1" style={{ color: APP_COLOR.inkSoft }}>Laba Kotor (Margin)</div>
-        <div className="text-lg tabular-nums font-semibold" style={{ color: grossProfitMonth >= 0 ? APP_COLOR.good : APP_COLOR.danger }}>{fmtIDR(grossProfitMonth)}</div>
+        <div className="text-lg tabular-nums font-extrabold" style={{ color: grossProfitMonth >= 0 ? APP_COLOR.good : APP_COLOR.danger }}>{fmtIDR(grossProfitMonth)}</div>
       </Card>
     </div>
   </>
