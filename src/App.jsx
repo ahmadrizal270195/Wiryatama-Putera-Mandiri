@@ -1871,14 +1871,13 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       {isMobile && (
         <div className="flex items-center justify-between gap-2 px-3 py-2.5 sticky top-0 z-30 border-b no-print"
           style={{ background: isDarkMode ? "#0D161A" : "#FFFFFF", borderColor: APP_COLOR.border, boxShadow: "0 1px 3px rgba(15,23,42,0.06)" }}>
-          <div className="flex items-center gap-2 min-w-0">
+          <button type="button" onClick={() => { setTab("dashboard"); setMobileMenuOpen(false); }} title="Kembali ke Dashboard" aria-label="Kembali ke Dashboard" className="flex items-center gap-2 min-w-0 text-left cursor-pointer">
             <img src="/logo-mark.png" alt="Logo" className="h-9 w-9 object-contain shrink-0" />
             <div className="min-w-0">
               <div className="font-bold text-sm leading-tight break-words" style={{ color: isDarkMode ? "#6EF0B5" : "#0B6B50" }}>{companyProfile.name}</div>
               <div className="text-[10px] tracking-wider" style={{ color: APP_COLOR.inkSoft }}>ERP SYSTEM</div>
             </div>
-
-          </div>
+          </button>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -1959,7 +1958,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
 
             {/* Header: logo + nama perusahaan (di bawah motif oranye) */}
             <div className={`relative shrink-0 ${collapsed ? "px-2 pt-4" : "px-4 pt-11"}`}>
-              <div className={`flex items-center gap-3 pb-4 mb-3 border-b ${collapsed ? "justify-center pt-4" : "px-1"}`} style={{ borderColor: SB.border }}>
+              <button type="button" onClick={() => { setTab("dashboard"); if (isMobile) setMobileMenuOpen(false); }} title="Kembali ke Dashboard" aria-label="Kembali ke Dashboard" className={`w-full text-left cursor-pointer flex items-center gap-3 pb-4 mb-3 border-b ${collapsed ? "justify-center pt-4" : "px-1"}`} style={{ borderColor: SB.border }}>
                 <img src="/logo-mark.png" alt="Logo" className="w-10 h-10 object-contain shrink-0" />
                 {!collapsed && (
                   <div className="min-w-0">
@@ -1967,8 +1966,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
                     <div className="text-[11px] tracking-wider mt-0.5" style={{ color: APP_COLOR.inkSoft }}>ERP SYSTEM</div>
                   </div>
                 )}
-
-              </div>
+              </button>
             </div>
 
             <div className={`${isMobile ? "relative" : "relative flex-1 min-h-0 overflow-y-auto hide-scrollbar"} ${collapsed ? "px-2" : "px-4"}`}>
