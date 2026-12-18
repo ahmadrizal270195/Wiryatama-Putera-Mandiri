@@ -4,6 +4,7 @@ import { Eyebrow, Badge, Button, Modal, Field, TextInput, Select, ResponsiveTabl
 import DisposalPanel from "./DisposalPanel";
 import SearchableSelect from "../components/SearchableSelect";
 import BatchDoubleCheck from "../components/BatchDoubleCheck";
+import { isValidISODate } from "../fefo";
 
 export default function StockView(props) {
   const { 
@@ -181,10 +182,12 @@ export default function StockView(props) {
           rawProductName: prodName,
           productId: matchedProduct ? matchedProduct.id : "",
           batchNo: batchNo || `BATCH-OP-${Date.now().toString().slice(-4)}`,
-          expiryDate: expiryDate || todayISO(),
+          expiryDate: expiryDate || "",
           qty: Number(qty) || 0,
           costPrice: Number(costPrice) || 0,
-          isValid: !!matchedProduct && Number(qty) > 0
+          // ED wajib terisi dengan format YYYY-MM-DD (dulu kosong otomatis jadi hari ini, sehingga batch tampak kedaluwarsa)
+          edValid: isValidISODate(expiryDate),
+          isValid: !!matchedProduct && Number(qty) > 0 && isValidISODate(expiryDate)
         });
       }
     }
@@ -196,12 +199,14 @@ export default function StockView(props) {
 
     const invalidItems = parsedData.filter(d => !d.isValid);
     if (invalidItems.length > 0) {
-      if (!confirm(`Terdapat ${invalidItems.length} baris produk yang tidak cocok dengan master produk. Baris tersebut akan dilewati. Lanjutkan?`)) {
+      if (!confirm(`Terdapat ${invalidItems.length} baris yang tidak valid (produk tidak cocok dengan master, qty kosong, atau tanggal expiry kosong/bukan format YYYY-MM-DD). Baris tersebut akan dilewati. Lanjutkan?`)) {
         return;
       }
     }
 
     const validItems = parsedData.filter(d => d.isValid);
+    const expiredCount = validItems.filter(d => d.expiryDate < todayISO()).length;
+    if (expiredCount > 0 && !confirm(`${expiredCount} baris sudah kedaluwarsa. Batch kedaluwarsa tetap masuk stok tetapi tidak bisa dijual (hanya bisa dimusnahkan). Lanjutkan?`)) return;
     if (validItems.length === 0) return notify("Tidak ada produk valid untuk di-import", "danger");
 
     const newBatches = validItems.map(item => ({
@@ -521,7 +526,7 @@ export default function StockView(props) {
                             {d.isValid ? (
                               <span className="text-emerald-700 font-semibold">{findName(products, d.productId)}</span>
                             ) : (
-                              <span className="text-red-600 font-semibold">❌ Tidak Cocok: "{d.rawProductName}"</span>
+                              <span className="text-red-600 font-semibold">{!d.edValid ? `❌ Tanggal expiry kosong/tidak valid: "${d.rawProductName}"` : `❌ Tidak Cocok: "${d.rawProductName}"`}</span>
                             )}
                           </td>
                           <td className="p-2 tabular-nums">{d.batchNo}</td>
