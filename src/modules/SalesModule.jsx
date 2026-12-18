@@ -5,6 +5,7 @@ import { potonganHistoryRows, potonganTotal, isTaxCollector } from "../paymentDe
 import { Plus, Search, Printer, FileText, Trash2, History, Wallet, Pencil, XCircle } from "lucide-react";
 import { newReview, isCleared, blockedReason, QABadge, reviewState, qaSignatureText, requiredClasses } from "../qa";
 import { invoiceSoIds, invoiceHasSO, mergeDeductions, newestFirst, createdRank, remainingSOItems, soIsSplit } from "../invoiceLinks";
+import { allocateFromWorking, shortageHint, makePool, takeFromPool, releasePool, mergeAllocations, restockedFromReturns, outstandingAllocations, restockInto } from "../fefo";
 import { golonganCodeString, obatKerasBlockMessage } from "../docNumber";
 import { nextDocNumber, isNumberTaken, golonganOfItems, docCode, isAutoFormat, numberGolMismatch, mixedMessage, GOLONGAN_LABEL, splitOrderByGolongan, nextDocNumbersForGroups } from "../docNumber";
 import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, ResponsiveTable } from "../components/UIComponents";
@@ -70,7 +71,7 @@ function itemsChanged(oldItems, newItems) {
 export default function SalesView({
   products, customers, sos, batches, deliveryNotes, invoices, returns, paymentsIn,
   saveSOs, saveBatches, saveDeliveryNotes, saveInvoices, saveReturns, saveCustomers,
-  allocateFEFO, findName, notify, stockByProduct, soTotal, invoiceTotal, soDPAmount, invoiceDPAmount,
+  findName, notify, stockByProduct, soTotal, invoiceTotal, soDPAmount, invoiceDPAmount,
   invoicePaidAmount, invoiceReturnedAmount, colorConfig, uid, todayISO, fmtDate, fmtIDR,
   calcTax, COMPANY_PROFILE, CUSTOMER_TYPES, savePaymentsIn, canPay
 }) {
@@ -186,7 +187,7 @@ export default function SalesView({
         <SJTab {...{ products, customers, sos, batches, deliveryNotes, invoices, returns, saveBatches, saveDeliveryNotes, saveReturns, findName, notify, getSOStatus, shippedQty, soTotal, invoiceTotal, colorConfig, uid, todayISO, fmtDate, fmtIDR, COMPANY_PROFILE }} />
       )}
       {subTab === "faktur" && (
-        <FakturTab {...{ savePaymentsIn, canPay, products, customers, sos, deliveryNotes, invoices, paymentsIn, returns, batches, saveBatches, saveInvoices, saveCustomers, findName, notify, getSOStatus, invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, stockByProduct, allocateFEFO, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE, CUSTOMER_TYPES }} />
+        <FakturTab {...{ savePaymentsIn, canPay, products, customers, sos, deliveryNotes, invoices, paymentsIn, returns, batches, saveBatches, saveInvoices, saveCustomers, findName, notify, getSOStatus, invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, stockByProduct, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE, CUSTOMER_TYPES }} />
       )}
       {subTab === "retur" && (
         <ReturTab {...{ products, customers, sos, invoices, returns, deliveryNotes, batches, saveBatches, saveReturns, findName, notify, invoiceTotal, invoiceReturnedAmount, colorConfig, uid, todayISO, fmtDate, fmtIDR, COMPANY_PROFILE }} />
@@ -803,6 +804,9 @@ function SJTab({ products, customers, sos, batches, deliveryNotes, invoices, ret
   }
 
   function openEdit(dn) {
+    if (dn.status === "diterima") {
+      return notify("Gagal Edit: Surat Jalan ini sudah dikonfirmasi diterima. Batalkan Surat Jalan terlebih dahulu bila perlu dikoreksi.", "danger");
+    }
     if ((invoices || []).some((inv) => invoiceHasSO(inv, dn.soId))) {
       return notify("Gagal Edit: Surat Jalan ini sudah memiliki Faktur Penjualan. Batalkan Faktur terlebih dahulu.", "danger");
     }
@@ -827,16 +831,11 @@ function SJTab({ products, customers, sos, batches, deliveryNotes, invoices, ret
     if (!isCleared(selectedSO)) return notify(blockedReason(selectedSO, `SO ${selectedSO.soNumber}`), "danger");
 
     let working = (batches || []).map((b) => ({ ...b }));
+    // Edit: batch yang sudah dialokasikan dipertahankan (tidak dihitung ulang dari nol); hanya selisih qty yang dialokasikan FEFO.
+    const oldPools = {};
     if (editingId) {
       const oldDN = (deliveryNotes || []).find(x => x.id === editingId);
-      if (oldDN) {
-        (oldDN.items || []).forEach(it => {
-          (it.allocations || []).forEach(alloc => {
-            const b = working.find(x => x.id === alloc.batchId);
-            if (b) b.qty += alloc.qty;
-          });
-        });
-      }
+      (oldDN?.items || []).forEach(it => { oldPools[it.productId] = (oldPools[it.productId] || []).concat(makePool(it.allocations)); });
     }
 
     const lines = (selectedSO.items || []).map((it) => {
@@ -855,17 +854,13 @@ function SJTab({ products, customers, sos, batches, deliveryNotes, invoices, ret
 
     const shortages = []; const itemsWithAlloc = [];
     for (const l of lines) {
-      const avail = working.filter((b) => b.productId === l.productId && b.qty > 0 && !b.quarantine && b.expiryDate >= todayISO()).sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
-      let remaining = l.qty; const allocations = [];
-      for (const b of avail) {
-        if (remaining <= 0) break;
-        const take = Math.min(b.qty, remaining);
-        allocations.push({ batchId: b.id, batchNo: b.batchNo, expiryDate: b.expiryDate, qty: take });
-        b.qty -= take; remaining -= take;
-      }
-      if (remaining > 0) { const p = (products || []).find((x) => x.id === l.productId); shortages.push(`${p?.name}: kurang ${remaining} ${p?.unit}`); }
+      const { kept, need } = takeFromPool(oldPools[l.productId] || (oldPools[l.productId] = []), l.qty, working);
+      const extra = allocateFromWorking(working, l.productId, need, todayISO());
+      const allocations = mergeAllocations([...kept, ...extra.allocations]);
+      if (extra.shortfall > 0) { const p = (products || []).find((x) => x.id === l.productId); shortages.push(`${p?.name}: kurang ${extra.shortfall} ${p?.unit}${shortageHint(working, l.productId, todayISO())}`); }
       itemsWithAlloc.push({ productId: l.productId, qty: l.qty, allocations });
     }
+    Object.values(oldPools).forEach((pool) => releasePool(pool, working)); // alokasi lama yang tidak dipakai lagi kembali ke stok batch asalnya
 
     if (shortages.length > 0) return notify("Stok tidak cukup — " + shortages.join(", "), "danger");
 
@@ -927,14 +922,17 @@ function SJTab({ products, customers, sos, batches, deliveryNotes, invoices, ret
       return notify("Gagal membatalkan: Faktur Penjualan untuk transaksi ini sudah terbit. Batalkan Faktur terlebih dahulu.", "danger");
     }
     let working = (batches || []).map((b) => ({ ...b }));
+    // Kekurangan terima sudah dikembalikan ke batch saat Konfirmasi Terima (tercatat di retur SJ ini): jangan dikembalikan dua kali.
+    const sjReturns = (returns || []).filter((r) => r.source === "sj" && r.sjId === dn.id);
     (dn.items || []).forEach((it) => {
-      (it.allocations || []).forEach((alloc) => {
+      outstandingAllocations(it.allocations, restockedFromReturns(sjReturns, it.productId)).forEach((alloc) => {
         const b = working.find((x) => x.id === alloc.batchId);
         if (b) b.qty += alloc.qty;
       });
     });
     await saveBatches(working);
     await saveDeliveryNotes((deliveryNotes || []).filter((x) => x.id !== dn.id));
+    if (sjReturns.length > 0) await saveReturns((returns || []).filter((r) => !(r.source === "sj" && r.sjId === dn.id)));
     notify(`${dn.noSJ} dibatalkan & stok dikembalikan ke gudang`);
   }
 
@@ -1243,7 +1241,7 @@ function SJTab({ products, customers, sos, batches, deliveryNotes, invoices, ret
 }
 
 // --- SUB-KOMPONEN FAKTUR TAB ---
-function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryNotes, invoices, paymentsIn, returns, batches, saveBatches, saveInvoices, saveCustomers, findName, notify, getSOStatus, invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, stockByProduct, allocateFEFO, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE, CUSTOMER_TYPES }) {
+function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryNotes, invoices, paymentsIn, returns, batches, saveBatches, saveInvoices, saveCustomers, findName, notify, getSOStatus, invoiceTotal, soDPAmount, invoiceDPAmount, invoicePaidAmount, invoiceReturnedAmount, stockByProduct, colorConfig, uid, todayISO, fmtDate, fmtIDR, calcTax, COMPANY_PROFILE, CUSTOMER_TYPES }) {
   const [detailInv, setDetailInv] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [isEditingFromSO, setIsEditingFromSO] = useState(false);
@@ -1442,24 +1440,22 @@ function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryN
     const isDirectDoc = oldInvObj ? oldInvObj.isDirect : !isEditingFromSO;
     let working = (batches || []).map((b) => ({ ...b }));
 
+    // Edit faktur langsung: batch yang sudah dialokasikan dipertahankan; hanya selisih qty yang dialokasikan FEFO.
+    const oldPools = {};
     if (editingId && isDirectDoc && oldInvObj) {
-      (oldInvObj.items || []).forEach(it => { (it.allocations || []).forEach(alloc => { const b = working.find(x => x.id === alloc.batchId); if (b) b.qty += alloc.qty; }); });
+      (oldInvObj.items || []).forEach(it => { oldPools[it.productId] = (oldPools[it.productId] || []).concat(makePool(it.allocations)); });
     }
 
     const shortages = []; const itemsWithAlloc = [];
     if (isDirectDoc) {
       for (const it of items) {
-        const avail = working.filter((b) => b.productId === it.productId && b.qty > 0 && !b.quarantine && b.expiryDate >= todayISO()).sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
-        let remaining = it.qty; const allocations = [];
-        for (const b of avail) {
-          if (remaining <= 0) break;
-          const take = Math.min(b.qty, remaining);
-          allocations.push({ batchId: b.id, batchNo: b.batchNo, expiryDate: b.expiryDate, qty: take });
-          b.qty -= take; remaining -= take;
-        }
-        if (remaining > 0) { const p = (products || []).find((x) => x.id === it.productId); shortages.push(`${p?.name || "Obat"}: kurang ${remaining} ${p?.unit || "unit"}`); }
+        const { kept, need } = takeFromPool(oldPools[it.productId] || (oldPools[it.productId] = []), it.qty, working);
+        const extra = allocateFromWorking(working, it.productId, need, todayISO());
+        const allocations = mergeAllocations([...kept, ...extra.allocations]);
+        if (extra.shortfall > 0) { const p = (products || []).find((x) => x.id === it.productId); shortages.push(`${p?.name || "Obat"}: kurang ${extra.shortfall} ${p?.unit || "unit"}${shortageHint(working, it.productId, todayISO())}`); }
         itemsWithAlloc.push({ productId: it.productId, qty: it.qty, unitPrice: it.unitPrice, discountType: it.discountType || "percent", discountPercent: Number(it.discountPercent || 0), allocations });
       }
+      Object.values(oldPools).forEach((pool) => releasePool(pool, working)); // alokasi lama yang tidak dipakai lagi kembali ke stok batch asalnya
       if (shortages.length > 0) return notify("Stok tidak cukup — " + shortages.join(", "), "danger");
       await saveBatches(working);
     } else {
@@ -2190,13 +2186,10 @@ function ReturTab({ products, customers, sos, invoices, returns, deliveryNotes, 
     const dns = (deliveryNotes || []).filter((dn) => ids.includes(dn.soId) && dn.status === "diterima").sort((a, b) => new Date(a.date) - new Date(b.date));
     const allocs = [];
     dns.forEach((dn) => (dn.items || []).forEach((it) => { if (it.productId === productId) allocs.push(...(it.allocations || [])); }));
-    let remaining = qty; const restocked = [];
-    for (let i = allocs.length - 1; i >= 0 && remaining > 0; i--) {
-      const a = allocs[i]; const take = Math.min(a.qty, remaining);
-      const b = working.find((x) => x.id === a.batchId);
-      if (b) { b.qty += take; restocked.push({ batchId: a.batchId, batchNo: a.batchNo, qty: take }); remaining -= take; }
-    }
-    return restocked;
+    // Retur yang sudah mengembalikan stok dari kiriman SO ini (kekurangan terima SJ + retur faktur) tidak boleh dihitung dua kali.
+    const invIds = (invoices || []).filter((inv) => invoiceSoIds(inv).some((id) => ids.includes(id))).map((inv) => inv.id);
+    const prior = (returns || []).filter((r) => (r.source === "sj" && ids.includes(r.soId)) || invIds.includes(r.invoiceId));
+    return restockInto(working, outstandingAllocations(allocs, restockedFromReturns(prior, productId)), qty, true);
   }
 
   // Disimpan atomik: stok & dokumen tersimpan bareng atau nggak sama sekali
@@ -2211,24 +2204,25 @@ function ReturTab({ products, customers, sos, invoices, returns, deliveryNotes, 
     }
 
     let working = (batches || []).map((b) => ({ ...b }));
+    let unrestockedTotal = 0;
     const items = lines.map((l) => {
-      let restocked = [];
+      let res;
       if (selectedInvoice.isDirect) {
-        let remainingToRestock = l.qtyReturn;
-        (l.allocations || []).forEach((a) => {
-          if (remainingToRestock <= 0) return;
-          const b = working.find((x) => x.id === a.batchId);
-          if (b) { const take = Math.min(a.qty, remainingToRestock); b.qty += take; restocked.push({ batchId: a.batchId, batchNo: a.batchNo, qty: take }); remainingToRestock -= take; }
-        });
-      } else restocked = restockFromSO(invoiceSoIds(selectedInvoice), l.productId, l.qtyReturn, working);
-      return { productId: l.productId, qty: l.qtyReturn, unitPrice: l.unitPrice, restockedBatches: restocked };
+        // Hanya sisa alokasi yang belum dikembalikan oleh retur sebelumnya
+        const prior = restockedFromReturns((returns || []).filter((r) => r.invoiceId === selectedInvoice.id), l.productId);
+        res = restockInto(working, outstandingAllocations(l.allocations, prior), l.qtyReturn, false);
+      } else res = restockFromSO(invoiceSoIds(selectedInvoice), l.productId, l.qtyReturn, working);
+      if (res.remaining > 0) unrestockedTotal += res.remaining;
+      return { productId: l.productId, qty: l.qtyReturn, unitPrice: l.unitPrice, restockedBatches: res.restocked, ...(res.remaining > 0 ? { unrestockedQty: res.remaining } : {}) };
     });
 
     await saveBatches(working);
     const gRet = golonganOfItems(items, products);
     const noRetur = nextDocNumber((returns || []).map((r) => r.noRetur), docCode("RET", gRet.mixed ? gRet.highest : gRet.code), { start: 3 });
     await saveReturns([...(returns || []), { id: uid(), noRetur, source: "faktur", invoiceId: selectedInvoice.id, soId: selectedInvoice.soId, date: todayISO(), items }]);
-    notify(`${noRetur} berhasil dicatat & stok dikembalikan ke gudang`); setModal(null);
+    if (unrestockedTotal > 0) notify(`${noRetur} dicatat, tetapi ${unrestockedTotal} unit tidak bisa dikembalikan ke batch asal (alokasi batch sudah habis dikembalikan atau batch tidak ada). Cek stok batch secara manual.`, "warn");
+    else notify(`${noRetur} berhasil dicatat & stok dikembalikan ke gudang`);
+    setModal(null);
   }
 
   // Disimpan atomik: stok & dokumen tersimpan bareng atau nggak sama sekali
