@@ -1560,20 +1560,6 @@ function PharmaERP({ userEmail, onLogout }) {
   }, 0);
 }, [expenses]);
 
-  function allocateFEFO(productId, qty) {
-    // Batch karantina (penerimaan belum disetujui APJ/PJT) tidak boleh disalurkan.
-    const avail = (batches || []).filter((b) => b.productId === productId && b.qty > 0 && !b.quarantine).sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
-    let remaining = qty;
-    const allocations = [];
-    for (const b of avail) {
-      if (remaining <= 0) break;
-      const take = Math.min(b.qty, remaining);
-      allocations.push({ batchId: b.id, batchNo: b.batchNo, expiryDate: b.expiryDate, qty: take });
-      remaining -= take;
-    }
-    return { allocations, shortfall: remaining };
-  }
-
   const ALL_NAV = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, requiresFinance: false },
   { id: "products", label: "Produk", icon: Package, requiresFinance: false },
@@ -2192,7 +2178,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       deliveryNotes={deliveryNotes} invoices={invoices} returns={returns} paymentsIn={paymentsIn}
       saveSOs={persist.sos} saveBatches={persist.batches} saveDeliveryNotes={persist.deliveryNotes}
       saveInvoices={persist.invoices} saveReturns={persist.returns} saveCustomers={persist.customers}
-      allocateFEFO={allocateFEFO} findName={findName} notify={notify} stockByProduct={stockByProduct}
+      findName={findName} notify={notify} stockByProduct={stockByProduct}
       soTotal={soTotal} invoiceTotal={invoiceTotal} soDPAmount={soDPAmount} invoiceDPAmount={invoiceDPAmount}
       invoicePaidAmount={invoicePaidAmount} invoiceReturnedAmount={invoiceReturnedAmount}
       colorConfig={APP_COLOR} uid={uid} todayISO={todayISO} fmtDate={fmtDate} fmtIDR={fmtIDR}
