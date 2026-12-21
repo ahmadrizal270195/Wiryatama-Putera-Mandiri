@@ -160,6 +160,15 @@ function Settings({ settings, persist, busy, COLOR, uid, notify, cashAccounts })
 function Accounts({ settings, persist, accounts, signed, fmtIDR, COLOR, notify, busy }) {
   const [modal, setModal] = useState(false);
   const [f, setF] = useState({ code: "", name: "", type: "beban", contra: false });
+  const [ren, setRen] = useState(null); // { code, name, cash } = ubah nama akun
+  async function rename() {
+    const name = (ren.name || "").trim();
+    if (!name) return notify("Nama akun tidak boleh kosong", "danger");
+    const next = ren.cash
+      ? { ...settings, cashAccounts: (settings.cashAccounts || []).map((c) => (c.code === ren.code ? { ...c, name } : c)) }
+      : { ...settings, nameOverrides: { ...(settings.nameOverrides || {}), [ren.code]: name } };
+    if (await persist(next, "Nama akun diubah")) setRen(null);
+  }
   async function add() {
     const code = f.code.trim();
     if (!/^\d-\d{4}$/.test(code)) return notify("Kode akun format X-XXXX, contoh 6-2100", "danger");
@@ -170,11 +179,11 @@ function Accounts({ settings, persist, accounts, signed, fmtIDR, COLOR, notify, 
   return (
     <div>
       <div className="flex justify-between items-center mb-3">
-        <div className="text-xs" style={{ color: COLOR.inkSoft }}>Akun bawaan dipakai jurnal otomatis, jadi tidak bisa dihapus.</div>
+        <div className="text-xs" style={{ color: COLOR.inkSoft }}>Akun bawaan dipakai jurnal otomatis, jadi tidak bisa dihapus, tetapi namanya bisa diubah.</div>
         <Button onClick={() => { setF({ code: "", name: "", type: "beban", contra: false }); setModal(true); }} colorConfig={COLOR}>+ Tambah akun</Button>
       </div>
       <ResponsiveTable minWidth={560} colorConfig={COLOR}>
-        <thead><tr style={{ background: COLOR.primarySoft }}>{["Kode", "Nama akun", "Tipe", "Saldo normal", "Saldo sekarang"].map((h) => <th key={h} className="text-left px-4 py-2 font-medium text-xs uppercase tracking-wide" style={{ color: COLOR.primary }}>{h}</th>)}</tr></thead>
+        <thead><tr style={{ background: COLOR.primarySoft }}>{["Kode", "Nama akun", "Tipe", "Saldo normal", "Saldo sekarang", ""].map((h) => <th key={h} className="text-left px-4 py-2 font-medium text-xs uppercase tracking-wide" style={{ color: COLOR.primary }}>{h}</th>)}</tr></thead>
         <tbody>
           {accounts.map((a) => (
             <tr key={a.code} style={{ borderTop: `1px solid ${COLOR.border}` }}>
@@ -183,10 +192,18 @@ function Accounts({ settings, persist, accounts, signed, fmtIDR, COLOR, notify, 
               <td className="px-4 py-2 text-xs" style={{ color: COLOR.inkSoft }}>{typeOf(a.type)?.label}</td>
               <td className="px-4 py-2 text-xs" style={{ color: COLOR.inkSoft }}>{normalSide(a) === "D" ? "Debit" : "Kredit"}</td>
               <td className="px-4 py-2 tabular-nums text-right text-sm" style={{ color: COLOR.ink }}>{fmtIDR(signed(a))}</td>
+              <td className="px-4 py-2 text-right whitespace-nowrap"><button type="button" onClick={() => setRen({ code: a.code, name: a.name, cash: !!a.cash })} className="text-xs font-semibold cursor-pointer hover:underline" style={{ color: COLOR.accent || COLOR.primary }}>Ubah nama</button></td>
             </tr>
           ))}
         </tbody>
       </ResponsiveTable>
+      {ren && (
+        <Modal title={`Ubah Nama Akun ${ren.code}`} onClose={() => setRen(null)} colorConfig={COLOR}>
+          <Field label="Nama akun" colorConfig={COLOR}><TextInput value={ren.name} onChange={(e) => setRen({ ...ren, name: e.target.value })} colorConfig={COLOR} /></Field>
+          <p className="text-[11px] mb-3" style={{ color: COLOR.inkSoft }}>Hanya nama yang berubah. Kode dan seluruh jurnal tetap, jadi tidak ada angka yang bergeser.</p>
+          <Button onClick={rename} disabled={busy} className="w-full justify-center" colorConfig={COLOR}>Simpan</Button>
+        </Modal>
+      )}
       {modal && (
         <Modal title="Tambah Akun" onClose={() => setModal(false)} colorConfig={COLOR}>
           <Field label="Kode (X-XXXX)" colorConfig={COLOR}><TextInput value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="6-2100" colorConfig={COLOR} /></Field>

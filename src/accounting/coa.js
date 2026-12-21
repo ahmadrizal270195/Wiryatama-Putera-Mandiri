@@ -138,5 +138,10 @@ export function allAccounts(settings) {
     map.set(c.code, { ...(map.get(c.code) || {}), code: c.code, name: c.name, type: "aset", cash: true, kind: c.kind, system: map.get(c.code)?.system });
   });
   (settings?.customAccounts || []).forEach((a) => { if (a?.code && !map.has(a.code)) map.set(a.code, { ...a }); });
+  // Nama akun yang diubah pengguna (kode tetap). Akun kas/bank diubah lewat daftar Kas & Bank.
+  Object.entries(settings?.nameOverrides || {}).forEach(([code, name]) => {
+    const a = map.get(code);
+    if (a && !a.cash && String(name || "").trim()) map.set(code, { ...a, name: String(name).trim() });
+  });
   return [...map.values()].sort((a, b) => a.code.localeCompare(b.code));
 }
