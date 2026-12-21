@@ -33,12 +33,16 @@ export function buildJournals(data, h, settings) {
 
   const cash = settings.cashAccounts?.length ? settings.cashAccounts : DEFAULT_CASH_ACCOUNTS;
   const firstOf = (kind) => (cash.find((c) => c.kind === kind) || cash[0]).code;
-  const accountOfPayment = (p) => {
+  const groupOfTax = (t) => (t && t !== "none" ? "ppn" : "nonppn");
+  // Rekening bank untuk kelompok faktur (PPN -> rekening PT, Non-PPN -> rekening owner); cadangan: bank pertama
+  const bankFor = (group) => (cash.find((c) => c.kind === "bank" && c.group === group) || cash.find((c) => c.kind === "bank") || cash[0]).code;
+  const accountOfPayment = (p, taxType) => {
     const hit = cash.find((c) => c.id === p.accountId);
     if (hit) return hit.code;
-    return p.method === "Tunai" ? firstOf("kas") : firstOf("bank");
+    if (p.method === "Tunai") return firstOf("kas");
+    return bankFor(groupOfTax(taxType));
   };
-  const defaultPayAccount = firstOf("bank");
+  const defaultPayAccount = bankFor("ppn");
 
   const add = (e) => {
     if (!e.date || e.date < start) return;
@@ -108,13 +112,14 @@ export function buildJournals(data, h, settings) {
 
   // ---- Penerimaan pembayaran & DP pelanggan ----
   (data.paymentsIn || []).forEach((p) => {
-    const acc = accountOfPayment(p);
     if (p.type === "DP") {
       const so = (data.sos || []).find((s) => s.id === p.soId);
+      const acc = accountOfPayment(p, so?.taxType);
       add({ id: `dp:${p.id}`, date: p.date, type: "dp", ref: so?.soNumber || "DP", memo: `DP ${custName(so?.customerId)}`.trim(), lines: [dr(acc, num(p.amount)), cr(AC.UANG_MUKA_PELANGGAN, num(p.amount))] });
       return;
     }
     const inv = (data.invoices || []).find((i) => i.id === p.invoiceId);
+    const acc = accountOfPayment(p, inv?.taxType);
     const pot = (k) => h.potonganOf(p, k);
     const lines = [
       dr(acc, num(p.amount)), dr(AC.PPN_KELUARAN, pot("ppn"), "PPN dipungut pelanggan"),
@@ -138,7 +143,7 @@ export function buildJournals(data, h, settings) {
   });
   (data.paymentsOut || []).forEach((p) => {
     const pi = (data.pInvoices || []).find((x) => x.id === p.pInvoiceId);
-    add({ id: `bayar:${p.id}`, date: p.date, type: "bayar", ref: pi?.noFaktur || "Pembayaran", memo: `Pembayaran ke ${suppName(pi?.supplierId)}`.trim(), lines: [dr(AC.HUTANG, num(p.amount)), cr(accountOfPayment(p), num(p.amount))] });
+    add({ id: `bayar:${p.id}`, date: p.date, type: "bayar", ref: pi?.noFaktur || "Pembayaran", memo: `Pembayaran ke ${suppName(pi?.supplierId)}`.trim(), lines: [dr(AC.HUTANG, num(p.amount)), cr(accountOfPayment(p, pi?.taxType), num(p.amount))] });
   });
 
   // ---- Biaya operasional ----

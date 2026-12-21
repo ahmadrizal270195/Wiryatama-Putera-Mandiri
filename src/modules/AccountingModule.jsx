@@ -5,7 +5,7 @@ import { computeBill } from "../billing";
 import { settledAmount, potonganOf } from "../paymentDeductions";
 import { diskonDPP } from "../billing";
 import { disposalValue, PREPAID_CATEGORY } from "../expenseRules";
-import { ACCOUNT_TYPES, DEFAULT_CASH_ACCOUNTS, allAccounts, normalSide, typeOf } from "../accounting/coa";
+import { ACCOUNT_TYPES, DEFAULT_CASH_ACCOUNTS, withAccountingDefaults, allAccounts, normalSide, typeOf } from "../accounting/coa";
 import { buildJournals, accountBalances } from "../accounting/journal";
 import { Ledger, TrialBalance, BalanceSheet, CashFlow } from "./AccountingReports";
 
@@ -32,13 +32,13 @@ export default function AccountingModule(props) {
         const arr = Array.isArray(list) ? list : [];
         prevList.current = arr;
         const item = arr.find((x) => x && x.id === CONFIG_ID);
-        if (item) { setSettings(stripId(item)); return; }
+        if (item) { setSettings(withAccountingDefaults(stripId(item))); return; }
         // Cadangan: data lama yang mungkin tersimpan di format lama (objek tunggal)
         const legacy = Array.isArray(list) ? await loadKey(ACCOUNTING_KEY) : list;
-        setSettings(legacy && typeof legacy === "object" && !Array.isArray(legacy) ? legacy : {});
+        setSettings(withAccountingDefaults(legacy && typeof legacy === "object" && !Array.isArray(legacy) ? legacy : {}));
       } catch (e) {
         console.error("Gagal memuat pengaturan akuntansi:", e);
-        setLoadError(true); setSettings({});
+        setLoadError(true); setSettings(withAccountingDefaults({}));
       }
     })();
   }, []);
@@ -136,14 +136,22 @@ function Settings({ settings, persist, busy, COLOR, uid, notify, cashAccounts })
         <div key={c.id} className="flex gap-2 items-center mb-2">
           <div className="w-20 text-xs tabular-nums" style={{ color: COLOR.inkSoft }}>{c.code}</div>
           <div className="flex-1"><TextInput value={c.name} onChange={(e) => setCash(cash.map((x) => (x.id === c.id ? { ...x, name: e.target.value } : x)))} colorConfig={COLOR} /></div>
-          <Badge tone="neutral" colorConfig={COLOR}>{c.kind === "kas" ? "Kas" : "Bank"}</Badge>
+          {c.kind === "bank" ? (
+            <div className="w-40">
+              <Select value={c.group || ""} onChange={(e) => setCash(cash.map((x) => (x.id === c.id ? { ...x, group: e.target.value || undefined } : x)))} colorConfig={COLOR}>
+                <option value="">Manual saja</option>
+                <option value="ppn">Faktur PPN</option>
+                <option value="nonppn">Faktur Non-PPN</option>
+              </Select>
+            </div>
+          ) : <Badge tone="neutral" colorConfig={COLOR}>Kas</Badge>}
         </div>
       ))}
       <div className="flex gap-2 mb-4">
         <Button variant="secondary" colorConfig={COLOR} onClick={() => setCash([...cash, { id: uid(), code: nextCode("bank"), name: "Bank Baru", kind: "bank" }])}>+ Rekening bank</Button>
         <Button variant="secondary" colorConfig={COLOR} onClick={() => setCash([...cash, { id: uid(), code: nextCode("kas"), name: "Kas Baru", kind: "kas" }])}>+ Kas</Button>
       </div>
-      <p className="text-[11px] mb-3" style={{ color: COLOR.inkSoft }}>Pembayaran "Tunai" masuk ke kas pertama, metode lain ke bank pertama. Biaya operasional dicatat keluar dari bank pertama. Pemindahan antar rekening dicatat lewat Jurnal Manual.</p>
+      <p className="text-[11px] mb-3" style={{ color: COLOR.inkSoft }}>Pembayaran "Tunai" masuk ke kas pertama. Pembayaran lain (transfer, giro) masuk ke rekening yang dipilih di kolom kanan sesuai jenis faktur: faktur PPN ke rekening PT, faktur Non-PPN ke rekening owner. Biaya operasional dicatat keluar dari rekening Faktur PPN. Pemindahan antar rekening dicatat lewat Jurnal Manual.</p>
       <Button onClick={save} disabled={busy} colorConfig={COLOR}>Simpan</Button>
     </Card>
   );

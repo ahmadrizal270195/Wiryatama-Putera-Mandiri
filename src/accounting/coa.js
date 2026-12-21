@@ -100,10 +100,36 @@ export function normalSide(acc) {
   return acc?.contra ? (base === "D" ? "K" : "D") : base;
 }
 
+// Pembukuan langsung berjalan mulai tanggal ini (tanpa menunggu Saldo Awal) kalau belum diatur manual.
+export const DEFAULT_START_DATE = "2026-12-01";
+
+// group: rekening yang dipakai otomatis untuk pembayaran faktur PPN ("ppn") atau Non-PPN ("nonppn")
 export const DEFAULT_CASH_ACCOUNTS = [
   { id: "kas", code: AC.KAS, name: "Kas", kind: "kas" },
-  { id: "bank1", code: AC.BANK, name: "Bank Utama", kind: "bank" },
+  { id: "bank1", code: AC.BANK, name: "Bank Rekening PT", kind: "bank", group: "ppn" },
+  { id: "bank2", code: "1-1210", name: "Bank Rekening Owner", kind: "bank", group: "nonppn" },
 ];
+
+// Pengaturan efektif: tanggal mulai bawaan + pastikan ada rekening bank untuk faktur PPN dan Non-PPN.
+// Hanya melengkapi yang kosong; pilihan yang sudah disimpan pengguna tidak diubah.
+export function withAccountingDefaults(settings) {
+  const s = { ...(settings || {}) };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s.startDate || "")) s.startDate = DEFAULT_START_DATE;
+  const cash = (s.cashAccounts?.length ? s.cashAccounts : DEFAULT_CASH_ACCOUNTS).map((c) => ({ ...c }));
+  if (!cash.some((c) => c.kind === "bank" && c.group === "ppn")) {
+    const firstBank = cash.find((c) => c.kind === "bank" && !c.group);
+    if (firstBank) firstBank.group = "ppn";
+  }
+  if (!cash.some((c) => c.kind === "bank" && c.group === "nonppn")) {
+    const used = new Set(cash.map((c) => c.code));
+    const ids = new Set(cash.map((c) => c.id));
+    let n = 1210; while (used.has(`1-${n}`)) n++;
+    let id = "bank2"; while (ids.has(id)) id += "x";
+    cash.push({ id, code: `1-${n}`, name: "Bank Rekening Owner", kind: "bank", group: "nonppn" });
+  }
+  s.cashAccounts = cash;
+  return s;
+}
 
 // Gabung akun bawaan + akun kas/bank tambahan + akun tambahan pengguna
 export function allAccounts(settings) {
