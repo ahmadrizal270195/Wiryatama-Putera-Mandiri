@@ -7,6 +7,7 @@ import { diskonDPP } from "../billing";
 import { disposalValue, PREPAID_CATEGORY } from "../expenseRules";
 import { ACCOUNT_TYPES, DEFAULT_CASH_ACCOUNTS, withAccountingDefaults, allAccounts, normalSide, typeOf } from "../accounting/coa";
 import { buildJournals, accountBalances } from "../accounting/journal";
+import CashRecon from "./AccountingRecon";
 import { Ledger, TrialBalance, BalanceSheet, CashFlow } from "./AccountingReports";
 
 export const ACCOUNTING_KEY = "erp-accounting";
@@ -100,7 +101,7 @@ export default function AccountingModule(props) {
       {tab === "atur" && <Settings {...{ settings, persist, busy, COLOR, uid, notify, cashAccounts }} />}
       {tab === "akun" && <Accounts {...{ settings, persist, accounts, signed, fmtIDR, COLOR, notify, busy }} />}
       {tab === "saldo" && ready && <Opening {...{ settings, persist, accounts, entries, fmtIDR, COLOR, busy, fmtDate }} />}
-      {tab === "kas" && ready && <CashBank {...{ cashAccounts, accounts, signed, balances, entries, fmtIDR, fmtDate, COLOR }} />}
+      {tab === "kas" && ready && <CashBank {...{ cashAccounts, accounts, signed, balances, entries, settings, persist, busy, notify, todayISO, fmtIDR, fmtDate, COLOR }} />}
       {tab === "buku" && ready && <Ledger {...{ entries, accounts, settings, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
       {tab === "nsaldo" && ready && <TrialBalance {...{ entries, accounts, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
       {tab === "neraca" && ready && <BalanceSheet {...{ entries, accounts, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
@@ -252,7 +253,23 @@ function Opening({ settings, persist, accounts, entries, fmtIDR, COLOR, busy, fm
   );
 }
 
-function CashBank({ cashAccounts, accounts, signed, fmtIDR, COLOR }) {
+function CashBank(props) {
+  const [sub, setSub] = useState("saldo");
+  const { COLOR } = props;
+  return (
+    <div>
+      <div className="flex gap-1 mb-4">
+        {[["saldo", "Saldo"], ["rekon", "Rekonsiliasi"]].map(([id, label]) => (
+          <button key={id} onClick={() => setSub(id)} className="px-3 py-1 rounded-md text-xs font-medium cursor-pointer border"
+            style={{ borderColor: COLOR.border, background: sub === id ? COLOR.accent || COLOR.primary : "transparent", color: sub === id ? "#fff" : COLOR.ink }}>{label}</button>
+        ))}
+      </div>
+      {sub === "saldo" ? <CashBalances {...props} /> : <CashRecon {...props} />}
+    </div>
+  );
+}
+
+function CashBalances({ cashAccounts, accounts, signed, fmtIDR, COLOR }) {
   const rows = cashAccounts.map((c) => ({ c, acc: accounts.find((a) => a.code === c.code) })).filter((r) => r.acc);
   const total = rows.reduce((s, r) => s + signed(r.acc), 0);
   return (
