@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useCashAccounts } from "../accounting/useCashAccounts";
+import { resolveCashAccount } from "../accounting/coa";
 import { Modal, Field, TextInput, Select, Button } from "./UIComponents";
 import { isCleared, blockedReason } from "../qa";
 import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, cleanPotongan, isTaxCollector, lainBase, belowCollectionThreshold } from "../paymentDeductions";
@@ -17,8 +19,9 @@ export function usePaymentDialog(deps) {
     invoiceReturnedAmount, getInvoiceSisa, getPInvoiceSisa, notify, uid, todayISO, fmtIDR, colorConfig: COLOR,
   } = deps;
   const [payModal, setPayModal] = useState(null);
+  const cashAccts = useCashAccounts();
   const EMPTY_POT = { ppn: "", pph22: "", pph23: "", admin: "", lain: "" };
-  const [payForm, setPayForm] = useState({ amount: "", date: todayISO(), method: PAYMENT_METHODS[0], note: "", pot: EMPTY_POT, lainNote: "", lainMode: "amount", lainPct: "", buktiNo: "" });
+  const [payForm, setPayForm] = useState({ amount: "", date: todayISO(), method: PAYMENT_METHODS[0], accountId: "", note: "", pot: EMPTY_POT, lainNote: "", lainMode: "amount", lainPct: "", buktiNo: "" });
   // Faktur yang sedang dibayar di modal (buat dasar hitung potongan persen)
   const modalInvoice = (m) => (!m ? null : m.kind === "invoice" ? m.doc : m.kind === "edit-in" && m.pay?.invoiceId ? (invoices || []).find((i) => i.id === m.pay.invoiceId) : null);
   // Dasar hitung potongan lain (%): instansi = tagihan - retur - PPN - PPh, biasa = tagihan - retur
@@ -60,14 +63,14 @@ export function usePaymentDialog(deps) {
     }
     else if (kind === "dp") amount = 0;
     else if (kind === "pInvoice") amount = getPInvoiceSisa(doc);
-    setPayForm({ amount, date: todayISO(), method: PAYMENT_METHODS[0], note: "", pot, lainNote: "", lainMode: "amount", lainPct: "", buktiNo: "" });
+    setPayForm({ amount, date: todayISO(), method: PAYMENT_METHODS[0], accountId: "", note: "", pot, lainNote: "", lainMode: "amount", lainPct: "", buktiNo: "" });
     // CDOB: faktur langsung yang masih menunggu / ditolak APJ-PJT belum boleh ditagih.
     if (kind === "invoice" && doc && !isCleared(doc)) return notify(blockedReason(doc, `Faktur ${doc.noFaktur}`), "danger");
     setPayModal({ kind, doc });
   }
 
   function openEditPay(kind, payObj) {
-    setPayForm({ amount: payObj.amount, date: payObj.date || todayISO(), method: payObj.method || PAYMENT_METHODS[0], note: payObj.note || "", ...potFormFrom(payObj.potongan), buktiNo: payObj.buktiNo || "" });
+    setPayForm({ amount: payObj.amount, date: payObj.date || todayISO(), method: payObj.method || PAYMENT_METHODS[0], accountId: payObj.accountId || "", note: payObj.note || "", ...potFormFrom(payObj.potongan), buktiNo: payObj.buktiNo || "" });
     setPayModal({ kind, pay: payObj });
   }
 
@@ -108,7 +111,7 @@ export function usePaymentDialog(deps) {
     }
 
     if (payModal.kind === "edit-in") {
-      const updated = (paymentsIn || []).map((p) => (p.id === payModal.pay.id ? { ...p, amount: amt, date: payForm.date, method: payForm.method, note: payForm.note, ...potFields } : p));
+      const updated = (paymentsIn || []).map((p) => (p.id === payModal.pay.id ? { ...p, amount: amt, date: payForm.date, method: payForm.method, accountId: payForm.accountId || "", note: payForm.note, ...potFields } : p));
       await savePaymentsIn(updated);
       notify("Pembayaran masuk diperbarui");
       setPayModal(null);
@@ -116,14 +119,14 @@ export function usePaymentDialog(deps) {
     }
 
     if (payModal.kind === "edit-out") {
-      const updated = (paymentsOut || []).map((p) => (p.id === payModal.pay.id ? { ...p, amount: amt, date: payForm.date, method: payForm.method, note: payForm.note } : p));
+      const updated = (paymentsOut || []).map((p) => (p.id === payModal.pay.id ? { ...p, amount: amt, date: payForm.date, method: payForm.method, accountId: payForm.accountId || "", note: payForm.note } : p));
       await savePaymentsOut(updated);
       notify("Pembayaran keluar diperbarui");
       setPayModal(null);
       return;
     }
 
-    const entry = { id: uid(), amount: amt, date: payForm.date, method: payForm.method, note: payForm.note };
+    const entry = { id: uid(), amount: amt, date: payForm.date, method: payForm.method, accountId: payForm.accountId || "", note: payForm.note };
     if (payModal.kind === "invoice") {
       await savePaymentsIn([...(paymentsIn || []), { ...entry, ...potFields, invoiceId: payModal.doc.id, type: "Pelunasan" }]);
       notify(`Pembayaran untuk ${payModal.doc.noFaktur} dicatat`);
@@ -238,6 +241,22 @@ export function usePaymentDialog(deps) {
               {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
             </Select>
           </Field>
+          {(() => {
+            const m = payModal;
+            const isOut = m.kind === "pInvoice" || m.kind === "edit-out";
+            const taxType = m.kind === "invoice" || m.kind === "dp" || m.kind === "pInvoice" ? m.doc?.taxType
+              : m.kind === "edit-in" ? ((invoices || []).find((i) => i.id === m.pay?.invoiceId) || (sos || []).find((x) => x.id === m.pay?.soId))?.taxType
+              : (pInvoices || []).find((i) => i.id === m.pay?.pInvoiceId)?.taxType;
+            const auto = resolveCashAccount(cashAccts, { method: payForm.method, taxType });
+            return (
+              <Field label={isOut ? "Dibayar dari rekening" : "Masuk ke rekening"} colorConfig={COLOR}>
+                <Select value={payForm.accountId || ""} onChange={(e) => setPayForm({ ...payForm, accountId: e.target.value })} colorConfig={COLOR}>
+                  <option value="">Otomatis: {auto?.name}</option>
+                  {cashAccts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </Select>
+              </Field>
+            );
+          })()}
           <Field label="Catatan (opsional)" colorConfig={COLOR}><TextInput value={payForm.note} onChange={(e) => setPayForm({ ...payForm, note: e.target.value })} colorConfig={COLOR} /></Field>
           <Button onClick={submitPayment} className="w-full justify-center mt-2 cursor-pointer" colorConfig={COLOR}>Simpan Pembayaran</Button>
         </Modal>

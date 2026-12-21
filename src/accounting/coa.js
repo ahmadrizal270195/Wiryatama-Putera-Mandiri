@@ -145,3 +145,13 @@ export function allAccounts(settings) {
   });
   return [...map.values()].sort((a, b) => a.code.localeCompare(b.code));
 }
+
+// Akun kas/bank yang dipakai sebuah pembayaran: pilihan manual (accountId) > Tunai ke kas > bank sesuai jenis faktur
+// (PPN -> rekening PT, Non-PPN -> rekening owner). Aturan yang sama dipakai jurnal otomatis.
+export function resolveCashAccount(cashAccounts, { accountId, method, taxType } = {}) {
+  const hit = (cashAccounts || []).find((c) => c.id === accountId);
+  if (hit) return hit;
+  if (method === "Tunai") return cashAccounts.find((c) => c.kind === "kas") || cashAccounts[0];
+  const g = taxType && taxType !== "none" ? "ppn" : "nonppn";
+  return cashAccounts.find((c) => c.kind === "bank" && c.group === g) || cashAccounts.find((c) => c.kind === "bank") || cashAccounts[0];
+}

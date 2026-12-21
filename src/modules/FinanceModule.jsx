@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { Wallet, CreditCard, Receipt, PiggyBank, Plus, Calendar, Filter, Search, X } from "lucide-react";
 import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, ResponsiveTable } from "../components/UIComponents";
 import { isCleared, blockedReason } from "../qa";
@@ -9,8 +9,8 @@ import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, clean
 import CollectionList from "./CollectionList";
 import ArRecap from "./ArRecap";
 import PelunasanReport from "./PelunasanReport";
-import { EXPENSE_CATEGORIES, withAccountingDefaults } from "../accounting/coa";
-import { loadListStrict } from "../storage";
+import { EXPENSE_CATEGORIES, resolveCashAccount } from "../accounting/coa";
+import { useCashAccounts } from "../accounting/useCashAccounts";
 import { usePaymentDialog, PAYMENT_METHODS } from "../components/PaymentDialog";
 
 
@@ -88,16 +88,7 @@ export default function FinanceView(props) {
 
   const [expModal, setExpModal] = useState(false);
   // Sumber dana biaya: daftar Kas & Bank dari pengaturan akuntansi (bawaan: Kas, Bank Rekening PT, Bank Rekening Owner)
-  const [cashAccts, setCashAccts] = useState(() => withAccountingDefaults({}).cashAccounts);
-  useEffect(() => {
-    (async () => {
-      try {
-        const list = await loadListStrict("erp-accounting");
-        const item = Array.isArray(list) ? list.find((x) => x && x.id === "config") : null;
-        if (item) setCashAccts(withAccountingDefaults(item).cashAccounts);
-      } catch (_) { /* pakai bawaan */ }
-    })();
-  }, []);
+  const cashAccts = useCashAccounts();
   const defaultExpAcct = () => (cashAccts.find((c) => c.kind === "bank" && c.group === "ppn") || cashAccts.find((c) => c.kind === "bank") || cashAccts[0])?.id || "";
   const acctName = (id) => (cashAccts.find((c) => c.id === (id || defaultExpAcct())) || {}).name || "-";
   const emptyExp = () => ({ category: EXPENSE_CATEGORIES[0], amount: "", date: todayISO(), note: "", accountId: defaultExpAcct() });
@@ -429,7 +420,7 @@ export default function FinanceView(props) {
           <ResponsiveTable minWidth={700} colorConfig={COLOR}>
             <thead>
               <tr style={{ background: COLOR.primarySoft }}>
-                {["Tanggal", "Tipe", "Referensi", "Pelanggan", "Jumlah", "Metode", "Catatan", ""].map((h) => (
+                {["Tanggal", "Tipe", "Referensi", "Pelanggan", "Jumlah", "Metode", "Rekening", "Catatan", ""].map((h) => (
                   <th key={h} className="text-left px-4 py-2 font-medium text-xs uppercase tracking-wide" style={{ color: COLOR.primary }}>{h}</th>
                 ))}
               </tr>
@@ -456,6 +447,7 @@ export default function FinanceView(props) {
                       )}
                     </td>
                     <td className="px-4 py-2.5 text-xs" style={{ color: COLOR.inkSoft }}>{p.method}</td>
+                    <td className="px-4 py-2.5 text-xs" style={{ color: COLOR.inkSoft }}>{resolveCashAccount(cashAccts, { accountId: p.accountId, method: p.method, taxType: (inv || so)?.taxType })?.name || "-"}</td>
                     <td className="px-4 py-2.5 text-xs" style={{ color: COLOR.inkSoft }}>{p.note || "-"}</td>
                     <td className="px-4 py-2.5 text-right whitespace-nowrap">
                       <button onClick={() => openEditPay("edit-in", p)} className="text-xs mr-3 font-semibold cursor-pointer" style={{ color: COLOR.accent }}>Edit</button>
@@ -464,7 +456,7 @@ export default function FinanceView(props) {
                   </tr>
                 );
               })}
-              {filteredPaymentsIn.length === 0 && <tr><td colSpan={8} className="text-center py-6 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada pembayaran masuk pada periode ini.</td></tr>}
+              {filteredPaymentsIn.length === 0 && <tr><td colSpan={9} className="text-center py-6 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada pembayaran masuk pada periode ini.</td></tr>}
             </tbody>
           </ResponsiveTable>
         </div>
@@ -477,7 +469,7 @@ export default function FinanceView(props) {
           <ResponsiveTable minWidth={700} colorConfig={COLOR}>
             <thead>
               <tr style={{ background: COLOR.primarySoft }}>
-                {["Tanggal", "No. Faktur Vendor / PO", "Supplier", "Jumlah", "Metode", "Catatan", ""].map((h) => (
+                {["Tanggal", "No. Faktur Vendor / PO", "Supplier", "Jumlah", "Metode", "Rekening", "Catatan", ""].map((h) => (
                   <th key={h} className="text-left px-4 py-2 font-medium text-xs uppercase tracking-wide" style={{ color: COLOR.primary }}>{h}</th>
                 ))}
               </tr>
@@ -496,6 +488,7 @@ export default function FinanceView(props) {
                     <td className="px-4 py-2.5 text-xs" style={{ color: COLOR.ink }}>{suppId ? findName(suppliers, suppId) : "-"}</td>
                     <td className="px-4 py-2.5 tabular-nums font-medium" style={{ color: COLOR.danger }}>{fmtIDR(p.amount)}</td>
                     <td className="px-4 py-2.5 text-xs" style={{ color: COLOR.inkSoft }}>{p.method}</td>
+                    <td className="px-4 py-2.5 text-xs" style={{ color: COLOR.inkSoft }}>{resolveCashAccount(cashAccts, { accountId: p.accountId, method: p.method, taxType: inv?.taxType })?.name || "-"}</td>
                     <td className="px-4 py-2.5 text-xs" style={{ color: COLOR.inkSoft }}>{p.note || "-"}</td>
                     <td className="px-4 py-2.5 text-right whitespace-nowrap">
                       <button onClick={() => openEditPay("edit-out", p)} className="text-xs mr-3 font-semibold cursor-pointer" style={{ color: COLOR.accent }}>Edit</button>
@@ -504,7 +497,7 @@ export default function FinanceView(props) {
                   </tr>
                 );
               })}
-              {filteredPaymentsOut.length === 0 && <tr><td colSpan={7} className="text-center py-6 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada pembayaran keluar pada periode ini.</td></tr>}
+              {filteredPaymentsOut.length === 0 && <tr><td colSpan={8} className="text-center py-6 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada pembayaran keluar pada periode ini.</td></tr>}
             </tbody>
           </ResponsiveTable>
         </div>
