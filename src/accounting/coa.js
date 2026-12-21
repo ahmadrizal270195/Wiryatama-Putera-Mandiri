@@ -22,7 +22,7 @@ export const AC = {
   MODAL: "3-1000", LABA_DITAHAN: "3-2000", PRIVE: "3-3000",
   PENJUALAN: "4-1000", RETUR_PENJUALAN: "4-1100", DISKON_PENJUALAN: "4-1200", PENDAPATAN_ONGKIR: "4-2000", PENDAPATAN_LAIN: "4-9000",
   HPP: "5-1000",
-  GAJI: "6-1100", SEWA: "6-1200", TRANSPORTASI: "6-1300", UTILITAS: "6-1400", PERIZINAN: "6-1500",
+  GAJI: "6-1100", UANG_MAKAN: "6-1150", SEWA: "6-1200", TRANSPORTASI: "6-1300", UTILITAS: "6-1400", LISTRIK: "6-1410", INTERNET: "6-1420", PERIZINAN: "6-1500",
   FEE_PENJUALAN: "6-1600", ONGKIR_PEMBELIAN: "6-1700", PEMUSNAHAN: "6-1800", ADMIN_BANK: "6-1900", BEBAN_LAIN: "6-9000",
 };
 
@@ -51,9 +51,12 @@ export const DEFAULT_ACCOUNTS = [
   { code: AC.PENDAPATAN_LAIN, name: "Pendapatan Lain-lain", type: "pendapatan", system: true },
   { code: AC.HPP, name: "Harga Pokok Penjualan", type: "hpp", system: true },
   { code: AC.GAJI, name: "Beban Gaji Karyawan", type: "beban", system: true },
+  { code: AC.UANG_MAKAN, name: "Beban Uang Makan & Konsumsi", type: "beban", system: true },
   { code: AC.SEWA, name: "Beban Sewa", type: "beban", system: true },
   { code: AC.TRANSPORTASI, name: "Beban Transportasi & Logistik", type: "beban", system: true },
   { code: AC.UTILITAS, name: "Beban Utilitas", type: "beban", system: true },
+  { code: AC.LISTRIK, name: "Beban Listrik", type: "beban", system: true },
+  { code: AC.INTERNET, name: "Beban Internet & Telepon", type: "beban", system: true },
   { code: AC.PERIZINAN, name: "Beban Perizinan & Legalitas", type: "beban", system: true },
   { code: AC.FEE_PENJUALAN, name: "Beban Fee Penjualan", type: "beban", system: true },
   { code: AC.ONGKIR_PEMBELIAN, name: "Beban Ongkir Pembelian", type: "beban", system: true },
@@ -67,10 +70,27 @@ export const EXPENSE_ACCOUNT = {
   "Sewa Gudang (Bulanan)": AC.SEWA,
   "Transportasi & Logistik": AC.TRANSPORTASI,
   "Gaji Karyawan": AC.GAJI,
+  "Uang Makan & Konsumsi": AC.UANG_MAKAN,
+  "Listrik (PLN / Token)": AC.LISTRIK,
+  "Internet & Telepon": AC.INTERNET,
   "Utilitas": AC.UTILITAS,
   "Perizinan & Legalitas": AC.PERIZINAN,
   "Lainnya": AC.BEBAN_LAIN,
 };
+
+// Daftar kategori yang tampil di form Biaya Operasional (satu sumber untuk form, laporan, dan jurnal)
+export const EXPENSE_CATEGORIES = [
+  "Sewa Gudang (Bulanan)",
+  "Sewa Dibayar di Muka (Prepaid 1 Tahun)",
+  "Transportasi & Logistik",
+  "Gaji Karyawan",
+  "Uang Makan & Konsumsi",
+  "Listrik (PLN / Token)",
+  "Internet & Telepon",
+  "Utilitas",
+  "Perizinan & Legalitas",
+  "Lainnya",
+];
 
 export const typeOf = (id) => ACCOUNT_TYPES.find((t) => t.id === id);
 

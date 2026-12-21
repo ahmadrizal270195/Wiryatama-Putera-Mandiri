@@ -9,18 +9,10 @@ import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, clean
 import CollectionList from "./CollectionList";
 import ArRecap from "./ArRecap";
 import PelunasanReport from "./PelunasanReport";
+import { EXPENSE_CATEGORIES } from "../accounting/coa";
 import { usePaymentDialog, PAYMENT_METHODS } from "../components/PaymentDialog";
 
 
-const EXPENSE_CATEGORIES = [
-  "Sewa Gudang (Bulanan)",
-  "Sewa Dibayar di Muka (Prepaid 1 Tahun)",
-  "Transportasi & Logistik",
-  "Gaji Karyawan",
-  "Utilitas",
-  "Perizinan & Legalitas",
-  "Lainnya"
-];
 
 
 // Helper lokal kalkulasi diskon item jika belum di-import

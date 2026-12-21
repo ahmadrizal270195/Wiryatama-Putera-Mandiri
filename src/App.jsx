@@ -293,15 +293,6 @@ async function deleteAutoBackup(dateKey, keys) {
   if (getStorageMode() !== "v2") await deleteKey(KEYS.autoBackupPrefix + dateKey); // format paling lama
 }
 
-const EXPENSE_CATEGORIES = [
-  "Sewa Gudang (Bulanan)",
-  "Sewa Dibayar di Muka (Prepaid 1 Tahun)",
-  "Transportasi & Logistik",
-  "Gaji Karyawan",
-  "Utilitas",
-  "Perizinan & Legalitas",
-  "Lainnya"
-];
 const PAYMENT_METHODS = ["Transfer Bank", "Tunai", "Giro/Cek", "Lainnya"];
 
 
