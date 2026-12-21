@@ -2050,7 +2050,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
         {/* DASHBOARD */}
         {tab === "dashboard" && (
           currentUserAccess.includes("dashboard") ? (
-            <Dashboard {...{ products, batches, pos, sos, suppliers, customers, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue: () => { PENDING_REPORT_SUBTAB = "nilai_stok"; setTab("reports"); }, alertCount: lowStock.length + nearExpiry.length + expired.length, alertTitle: `${lowStock.length} produk stok menipis\n${nearExpiry.length} batch mendekati exp\n${expired.length} batch kedaluwarsa`, onOpenAlerts: () => setTab("stock"), isDarkMode, onToggleTheme: toggleTheme }} />
+            <Dashboard {...{ products, batches, pos, sos, suppliers, customers, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue: () => { PENDING_REPORT_SUBTAB = "nilai_stok"; setTab("reports"); }, alertCount: lowStock.length + nearExpiry.length + expired.length, alertTitle: `${lowStock.length} produk stok menipis\n${nearExpiry.length} batch mendekati exp\n${expired.length} batch kedaluwarsa`, isDarkMode, onToggleTheme: toggleTheme }} />
           ) : <AccessDenied />
         )}
         {/* PRODUK */}
@@ -2279,9 +2279,25 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
 }
 
 // ---------- DASHBOARD ----------
-function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, suppliers, customers, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue, alertCount, alertTitle, onOpenAlerts, isDarkMode, onToggleTheme }) {
+function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, expired, totalStockValue, findName, suppliers, customers, arOutstanding, apOutstanding, cashInMonth, cashOutMonth, grossProfitMonth, expensesMonth, isFinanceOrAdmin, onOpenStockValue, alertCount, alertTitle, isDarkMode, onToggleTheme }) {
   const recentPOs = [...(pos || [])].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
   const recentSOs = [...(sos || [])].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
+  const [bellOpen, setBellOpen] = useState(false);
+  const bellRef = useRef(null);
+  useEffect(() => {
+    if (!bellOpen) return;
+    const close = (e) => { if (bellRef.current && !bellRef.current.contains(e.target)) setBellOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setBellOpen(false); };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("touchstart", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("touchstart", close); document.removeEventListener("keydown", esc); };
+  }, [bellOpen]);
+  const bellMsgs = [
+    { n: (lowStock || []).length, text: "produk stok menipis", color: APP_COLOR.warn },
+    { n: (nearExpiry || []).length, text: "batch mendekati kedaluwarsa", color: APP_COLOR.warn },
+    { n: (expired || []).length, text: "batch sudah kedaluwarsa", color: APP_COLOR.danger },
+  ].filter((m) => m.n > 0);
 
   return (
     <div>
@@ -2291,11 +2307,30 @@ function Dashboard({ products, pos, sos, stockByProduct, lowStock, nearExpiry, e
           <h2 className="text-xl sm:text-2xl font-extrabold" style={{ color: APP_COLOR.ink }}>Dashboard ERP</h2>
         </div>
         <div className="flex items-center gap-2 no-print">
-          {onOpenAlerts && (
-            <button type="button" onClick={onOpenAlerts} title={alertTitle} aria-label={`Peringatan stok dan kedaluwarsa: ${alertCount}`} className="relative w-11 h-11 rounded-xl border flex items-center justify-center cursor-pointer" style={{ background: APP_COLOR.cardSoft, borderColor: APP_COLOR.border, color: alertCount > 0 ? APP_COLOR.warn : APP_COLOR.inkSoft }}>
-              <Bell size={19} />
-              {alertCount > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold flex items-center justify-center tabular-nums" style={{ background: APP_COLOR.danger, color: "#fff" }}>{alertCount > 99 ? "99+" : alertCount}</span>}
-            </button>
+          {alertCount !== undefined && (
+            <div className="relative" ref={bellRef}>
+              <button type="button" onClick={() => setBellOpen((v) => !v)} aria-haspopup="true" aria-expanded={bellOpen} aria-label={`Peringatan stok dan kedaluwarsa: ${alertCount}`} className="relative w-11 h-11 rounded-xl border flex items-center justify-center cursor-pointer" style={{ background: APP_COLOR.cardSoft, borderColor: APP_COLOR.border, color: alertCount > 0 ? APP_COLOR.warn : APP_COLOR.inkSoft }}>
+                <Bell size={19} />
+                {alertCount > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold flex items-center justify-center tabular-nums" style={{ background: APP_COLOR.danger, color: "#fff" }}>{alertCount > 99 ? "99+" : alertCount}</span>}
+              </button>
+              {bellOpen && (
+                <div role="status" className="absolute right-0 top-12 z-30 w-[260px] max-w-[calc(100vw-32px)] rounded-xl border p-3 shadow-lg" style={{ background: APP_COLOR.surface, borderColor: APP_COLOR.border }}>
+                  <div className="text-xs font-semibold mb-2" style={{ color: APP_COLOR.inkSoft }}>Peringatan</div>
+                  {bellMsgs.length === 0 ? (
+                    <div className="text-sm" style={{ color: APP_COLOR.ink }}>Tidak ada peringatan stok atau kedaluwarsa.</div>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {bellMsgs.map((m) => (
+                        <li key={m.text} className="text-sm flex items-baseline gap-2" style={{ color: APP_COLOR.ink }}>
+                          <span className="font-extrabold tabular-nums" style={{ color: m.color }}>{m.n}</span>
+                          <span>{m.text}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
           )}
           {onToggleTheme && (
             <button type="button" onClick={onToggleTheme} title={isDarkMode ? "Ganti ke Mode Terang" : "Ganti ke Mode Gelap"} aria-label={isDarkMode ? "Ganti ke Mode Terang" : "Ganti ke Mode Gelap"} className="w-11 h-11 rounded-xl border flex items-center justify-center cursor-pointer" style={{ background: APP_COLOR.cardSoft, borderColor: APP_COLOR.border }}>
