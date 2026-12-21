@@ -25,6 +25,8 @@ export default function AccountingModule(props) {
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState(false); // gagal baca -> simpan dikunci supaya data lama tidak tertimpa
   const prevList = useRef([]);
+  const [statements, setStatements] = useState([]); // mutasi bank hasil impor (item "bs:..." di daftar yang sama dengan konfigurasi)
+  const statementsRef = useRef([]);
 
   useEffect(() => {
     (async () => {
@@ -32,6 +34,8 @@ export default function AccountingModule(props) {
         const list = await loadListStrict(ACCOUNTING_KEY); // melempar error kalau gagal baca (tidak diam-diam kosong)
         const arr = Array.isArray(list) ? list : [];
         prevList.current = arr;
+        statementsRef.current = arr.filter((x) => x && typeof x.id === "string" && x.id.startsWith("bs:"));
+        setStatements(statementsRef.current);
         const item = arr.find((x) => x && x.id === CONFIG_ID);
         if (item) { setSettings(withAccountingDefaults(stripId(item))); return; }
         // Cadangan: data lama yang mungkin tersimpan di format lama (objek tunggal)
@@ -48,13 +52,27 @@ export default function AccountingModule(props) {
     if (loadError) { notify("Data akuntansi gagal dimuat, penyimpanan dikunci. Muat ulang halaman dulu.", "danger"); return false; }
     setBusy(true);
     try {
-      const nextList = [{ id: CONFIG_ID, ...next }];
+      const nextList = [{ id: CONFIG_ID, ...next }, ...statementsRef.current];
       const ok = await saveList(ACCOUNTING_KEY, prevList.current, nextList);
       if (ok === false) throw new Error("gagal");
       prevList.current = nextList;
       setSettings(next); if (okMsg) notify(okMsg);
       return true;
     } catch (_) { notify("Gagal menyimpan pengaturan akuntansi", "danger"); return false; }
+    finally { setBusy(false); }
+  }
+
+  async function saveStatements(items, okMsg) {
+    if (loadError) { notify("Data akuntansi gagal dimuat, penyimpanan dikunci. Muat ulang halaman dulu.", "danger"); return false; }
+    setBusy(true);
+    try {
+      const nextList = [{ id: CONFIG_ID, ...settings }, ...items];
+      const ok = await saveList(ACCOUNTING_KEY, prevList.current, nextList);
+      if (ok === false) throw new Error("gagal");
+      prevList.current = nextList; statementsRef.current = items;
+      setStatements(items); if (okMsg) notify(okMsg);
+      return true;
+    } catch (_) { notify("Gagal menyimpan mutasi bank", "danger"); return false; }
     finally { setBusy(false); }
   }
 
@@ -101,7 +119,7 @@ export default function AccountingModule(props) {
       {tab === "atur" && <Settings {...{ settings, persist, busy, COLOR, uid, notify, cashAccounts }} />}
       {tab === "akun" && <Accounts {...{ settings, persist, accounts, signed, fmtIDR, COLOR, notify, busy }} />}
       {tab === "saldo" && ready && <Opening {...{ settings, persist, accounts, entries, fmtIDR, COLOR, busy, fmtDate }} />}
-      {tab === "kas" && ready && <CashBank {...{ cashAccounts, accounts, signed, balances, entries, settings, persist, busy, notify, todayISO, fmtIDR, fmtDate, COLOR }} />}
+      {tab === "kas" && ready && <CashBank {...{ cashAccounts, accounts, signed, balances, entries, settings, persist, busy, notify, uid, statements, saveStatements, todayISO, fmtIDR, fmtDate, COLOR }} />}
       {tab === "buku" && ready && <Ledger {...{ entries, accounts, settings, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
       {tab === "nsaldo" && ready && <TrialBalance {...{ entries, accounts, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
       {tab === "neraca" && ready && <BalanceSheet {...{ entries, accounts, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
