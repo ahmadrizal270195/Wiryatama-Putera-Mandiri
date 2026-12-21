@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Wallet, CreditCard, Receipt, PiggyBank, Plus, Calendar, Filter, Search, X } from "lucide-react";
 import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, ResponsiveTable } from "../components/UIComponents";
 import { isCleared, blockedReason } from "../qa";
@@ -9,7 +9,8 @@ import { POTONGAN_KINDS, potonganTotal, settledAmount, suggestTaxPotongan, clean
 import CollectionList from "./CollectionList";
 import ArRecap from "./ArRecap";
 import PelunasanReport from "./PelunasanReport";
-import { EXPENSE_CATEGORIES } from "../accounting/coa";
+import { EXPENSE_CATEGORIES, withAccountingDefaults } from "../accounting/coa";
+import { loadListStrict } from "../storage";
 import { usePaymentDialog, PAYMENT_METHODS } from "../components/PaymentDialog";
 
 
@@ -86,7 +87,21 @@ export default function FinanceView(props) {
   };
 
   const [expModal, setExpModal] = useState(false);
-  const [expForm, setExpForm] = useState({ category: EXPENSE_CATEGORIES[0], amount: "", date: todayISO(), note: "" });
+  // Sumber dana biaya: daftar Kas & Bank dari pengaturan akuntansi (bawaan: Kas, Bank Rekening PT, Bank Rekening Owner)
+  const [cashAccts, setCashAccts] = useState(() => withAccountingDefaults({}).cashAccounts);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await loadListStrict("erp-accounting");
+        const item = Array.isArray(list) ? list.find((x) => x && x.id === "config") : null;
+        if (item) setCashAccts(withAccountingDefaults(item).cashAccounts);
+      } catch (_) { /* pakai bawaan */ }
+    })();
+  }, []);
+  const defaultExpAcct = () => (cashAccts.find((c) => c.kind === "bank" && c.group === "ppn") || cashAccts.find((c) => c.kind === "bank") || cashAccts[0])?.id || "";
+  const acctName = (id) => (cashAccts.find((c) => c.id === (id || defaultExpAcct())) || {}).name || "-";
+  const emptyExp = () => ({ category: EXPENSE_CATEGORIES[0], amount: "", date: todayISO(), note: "", accountId: defaultExpAcct() });
+  const [expForm, setExpForm] = useState({ category: EXPENSE_CATEGORIES[0], amount: "", date: todayISO(), note: "", accountId: "" });
   const [editingExpId, setEditingExpId] = useState(null);
   const [arSearch, setArSearch] = useState("");
   const [apSearch, setApSearch] = useState("");
@@ -145,20 +160,20 @@ export default function FinanceView(props) {
 
   function openNewExp() {
     setEditingExpId(null);
-    setExpForm({ category: EXPENSE_CATEGORIES[0], amount: "", date: todayISO(), note: "" });
+    setExpForm(emptyExp());
     setExpModal(true);
   }
 
   function openEditExp(e) {
     setEditingExpId(e.id);
-    setExpForm({ category: e.category || EXPENSE_CATEGORIES[0], amount: e.amount, date: e.date || todayISO(), note: e.note || "" });
+    setExpForm({ category: e.category || EXPENSE_CATEGORIES[0], amount: e.amount, date: e.date || todayISO(), note: e.note || "", accountId: e.accountId || defaultExpAcct() });
     setExpModal(true);
   }
 
   function closeExpModal() {
     setExpModal(false);
     setEditingExpId(null);
-    setExpForm({ category: EXPENSE_CATEGORIES[0], amount: "", date: todayISO(), note: "" });
+    setExpForm(emptyExp());
   }
 
   async function submitExpense() {
@@ -538,7 +553,7 @@ export default function FinanceView(props) {
           <ResponsiveTable minWidth={600} colorConfig={COLOR}>
             <thead>
               <tr style={{ background: COLOR.primarySoft }}>
-                {["Tanggal", "Kategori", "Jumlah Kas Keluar", "Catatan / Keterangan", ""].map((h) => (
+                {["Tanggal", "Kategori", "Jumlah Kas Keluar", "Dibayar dari", "Catatan / Keterangan", ""].map((h) => (
                   <th key={h} className="text-left px-4 py-2 font-medium text-xs uppercase tracking-wide" style={{ color: COLOR.primary }}>{h}</th>
                 ))}
               </tr>
@@ -562,6 +577,7 @@ export default function FinanceView(props) {
                         </span>
                       )}
                     </td>
+                    <td className="px-4 py-2.5 text-xs" style={{ color: COLOR.inkSoft }}>{acctName(e.accountId)}</td>
                     <td className="px-4 py-2.5" style={{ color: COLOR.inkSoft }}>{e.note || "-"}</td>
                     <td className="px-4 py-2.5 text-right whitespace-nowrap">
                       <button onClick={() => openEditExp(e)} className="text-xs mr-3 font-semibold cursor-pointer" style={{ color: COLOR.accent }}>Edit</button>
@@ -587,6 +603,11 @@ export default function FinanceView(props) {
             </Select>
           </Field>
           <Field label="Jumlah Pengeluaran Kas (Rp)" colorConfig={COLOR}><TextInput type="number" value={expForm.amount} onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })} placeholder="0" colorConfig={COLOR} /></Field>
+          <Field label="Dibayar dari" colorConfig={COLOR}>
+            <Select value={expForm.accountId || defaultExpAcct()} onChange={(e) => setExpForm({ ...expForm, accountId: e.target.value })} colorConfig={COLOR}>
+              {cashAccts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+          </Field>
           <Field label="Tanggal Pengeluaran" colorConfig={COLOR}><TextInput type="date" value={expForm.date} onChange={(e) => setExpForm({ ...expForm, date: e.target.value })} colorConfig={COLOR} /></Field>
           <Field label="Catatan / Keterangan (opsional)" colorConfig={COLOR}><TextInput value={expForm.note} onChange={(e) => setExpForm({ ...expForm, note: e.target.value })} placeholder="Contoh: Sewa Gudang Periode Sep 2026" colorConfig={COLOR} /></Field>
           <Button onClick={submitExpense} className="w-full justify-center mt-2 cursor-pointer" colorConfig={COLOR}>{editingExpId ? "Simpan Perubahan" : "Simpan Biaya Operasional"}</Button>
