@@ -18,7 +18,7 @@ const stripId = (it) => { const { id, ...rest } = it || {}; return rest; };
 const TYPE_LABEL = { penjualan: "Penjualan", retur_jual: "Retur Jual", terima: "Terima Bayar", dp: "DP Pelanggan", pembelian: "Pembelian", retur_beli: "Retur Beli", bayar: "Bayar Supplier", biaya: "Biaya", amortisasi: "Amortisasi", pemusnahan: "Pemusnahan", opname: "Opname Stok", setor_pajak: "Setor PPN", kompensasi_ppn: "Kompensasi PPN", manual: "Manual", saldo_awal: "Saldo Awal" };
 
 export default function AccountingModule(props) {
-  const { batches, invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos, customers, suppliers,
+  const { batches, arOutstanding, apOutstanding, totalStockValue, invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos, customers, suppliers,
     invoiceProfit, invoiceDPAmount, invoiceReturnedAmount, findName, fmtIDR, fmtDate, todayISO, notify, uid, COLOR, pnlView, companyName } = props;
   const [settings, setSettings] = useState(null);
   const [tab, setTab] = useState(pnlView ? "pnl" : "akun");
@@ -92,9 +92,9 @@ export default function AccountingModule(props) {
   if (!settings) return <div className="text-sm py-6" style={{ color: COLOR.inkSoft }}>Memuat pengaturan akuntansi...</div>;
   const ready = !!settings.startDate;
   // Urutan tab menu Keuangan. Laba Rugi (operasional) dikirim dari KeuanganModule lewat pnlView.
-  const TABS = [["akun", "Daftar Akun"], ["saldo", "Saldo Awal"], ["jurnal", "Jurnal"], ["kas", "Kas & Bank"], ["pajak", "Pajak PPN"], ["buku", "Buku Besar"], ["nsaldo", "Neraca Saldo"], ["neraca", "Neraca"],
+  const TABS = [["akun", "Daftar Akun"], ["saldo", "Saldo Awal"], ["jurnal", "Jurnal"], ["kas", "Kas & Bank"], ["pajak", "Pajak PPN"], ["kontrol", "Kontrol"], ["buku", "Buku Besar"], ["nsaldo", "Neraca Saldo"], ["neraca", "Neraca"],
     ...(pnlView ? [["pnl", "Laba Rugi"]] : []), ["aruskas", "Arus Kas"], ["atur", "Pengaturan"]];
-  const needsStart = ["saldo", "jurnal", "kas", "pajak", "buku", "nsaldo", "neraca", "aruskas"].includes(tab);
+  const needsStart = ["saldo", "jurnal", "kas", "pajak", "kontrol", "buku", "nsaldo", "neraca", "aruskas"].includes(tab);
 
   return (
     <div>
@@ -121,6 +121,7 @@ export default function AccountingModule(props) {
       {tab === "saldo" && ready && <Opening {...{ settings, persist, accounts, entries, fmtIDR, COLOR, busy, fmtDate }} />}
       {tab === "kas" && ready && <CashBank {...{ cashAccounts, accounts, signed, balances, entries, settings, persist, busy, notify, uid, statements, saveStatements, todayISO, fmtIDR, fmtDate, COLOR }} />}
       {tab === "pajak" && ready && <TaxPPN {...{ entries, settings, persist, cashAccounts, accName, fmtIDR, fmtDate, todayISO, uid, notify, COLOR, busy }} />}
+      {tab === "kontrol" && ready && <Controls {...{ entries, balances, settings, persist, accounts, accName, arOutstanding, apOutstanding, totalStockValue, fmtIDR, fmtDate, todayISO, notify, COLOR, busy }} />}
       {tab === "buku" && ready && <Ledger {...{ entries, accounts, settings, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
       {tab === "nsaldo" && ready && <TrialBalance {...{ entries, accounts, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
       {tab === "neraca" && ready && <BalanceSheet {...{ entries, accounts, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
@@ -395,6 +396,92 @@ function TaxPPN({ entries, settings, persist, cashAccounts, fmtIDR, fmtDate, tod
           <Button onClick={save} disabled={busy} className="w-full justify-center mt-2" colorConfig={COLOR}>Simpan</Button>
         </Modal>
       )}
+    </div>
+  );
+}
+
+// ---------------- KONTROL: cek kesesuaian buku besar vs data operasional + tutup buku ----------------
+const lastDayISO = (ym) => { const [y, m] = ym.split("-").map(Number); return `${ym}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`; };
+function Controls({ entries, balances, settings, persist, accounts, accName, arOutstanding, apOutstanding, totalStockValue, fmtIDR, fmtDate, todayISO, notify, COLOR, busy }) {
+  const [ym, setYm] = useState(todayISO().slice(0, 7));
+  const bal = (code, side) => (side === "D" ? 1 : -1) * (balances[code] || 0);
+  const checks = [
+    { name: "Piutang Usaha", gl: bal(AC.PIUTANG, "D"), ops: Number(arOutstanding) || 0, src: "Total piutang di menu Piutang", hint: "Selisih biasanya = Saldo Awal Piutang yang belum diisi." },
+    { name: "Hutang Usaha", gl: bal(AC.HUTANG, "K"), ops: Number(apOutstanding) || 0, src: "Total hutang di menu Hutang", hint: "Selisih biasanya = Saldo Awal Hutang yang belum diisi." },
+    { name: "Persediaan", gl: bal(AC.PERSEDIAAN, "D"), ops: Number(totalStockValue) || 0, src: "Nilai stok (qty x harga pokok batch) di menu Stok", hint: "Selisih bisa dari Saldo Awal Persediaan, stok awal (opname awal), barang diterima tapi belum difakturkan, atau retur." },
+  ].map((c) => ({ ...c, diff: c.gl - c.ops }));
+
+  // Tutup buku: simpan foto saldo semua akun pada tanggal tutup, lalu bandingkan dengan hasil jurnal saat ini
+  const closing = settings.closing || null;
+  const changes = useMemo(() => {
+    if (!closing) return [];
+    const now = accountBalances(entries, null, closing.date);
+    const codes = new Set([...Object.keys(now), ...Object.keys(closing.balances || {})]);
+    return [...codes].map((code) => ({ code, was: (closing.balances || {})[code] || 0, now: now[code] || 0 })).filter((r) => Math.abs(r.now - r.was) >= 1);
+  }, [closing, entries]);
+
+  async function closeBooks() {
+    const date = lastDayISO(ym);
+    if (date >= todayISO()) return notify("Bulan yang ditutup harus sudah berakhir", "danger");
+    if (date < settings.startDate) return notify("Bulan itu sebelum tanggal mulai pembukuan", "danger");
+    if (!confirm(`Tutup buku sampai ${fmtDate(date)}? Saldo semua akun pada tanggal itu disimpan sebagai acuan. Jika nanti ada transaksi bertanggal sebelum itu yang diubah, sistem akan memberi peringatan.`)) return;
+    const snap = accountBalances(entries, null, date);
+    await persist({ ...settings, closing: { date, closedAt: todayISO(), balances: snap } }, "Buku ditutup");
+  }
+  async function reopen() { if (confirm("Buka kembali tutup buku?")) persist({ ...settings, closing: null }, "Tutup buku dibuka"); }
+  const th = "px-4 py-2 font-medium text-xs uppercase tracking-wide";
+  return (
+    <div>
+      <Card colorConfig={COLOR} className="mb-4">
+        <div className="text-sm font-semibold mb-1" style={{ color: COLOR.ink }}>Cek kesesuaian buku besar dengan data operasional</div>
+        <p className="text-[11px] mb-2" style={{ color: COLOR.inkSoft }}>Per hari ini. Kalau kedua angka sama, pencatatan jurnal dan data transaksi konsisten.</p>
+        <ResponsiveTable minWidth={620} colorConfig={COLOR}>
+          <thead><tr style={{ background: COLOR.primarySoft }}>{["Akun", "Buku besar", "Data operasional", "Selisih", ""].map((h, i) => <th key={i} className={`${th} ${i && i < 4 ? "text-right" : "text-left"}`} style={{ color: COLOR.inkSoft }}>{h}</th>)}</tr></thead>
+          <tbody>
+            {checks.map((c) => (
+              <tr key={c.name} style={{ borderTop: `1px solid ${COLOR.border}` }}>
+                <td className="px-4 py-2 text-sm" style={{ color: COLOR.ink }}>{c.name}<div className="text-[11px]" style={{ color: COLOR.inkSoft }}>{c.src}</div></td>
+                <td className="px-4 py-2 text-sm tabular-nums text-right" style={{ color: COLOR.ink }}>{fmtIDR(c.gl)}</td>
+                <td className="px-4 py-2 text-sm tabular-nums text-right" style={{ color: COLOR.ink }}>{fmtIDR(c.ops)}</td>
+                <td className="px-4 py-2 text-sm tabular-nums text-right font-semibold" style={{ color: Math.abs(c.diff) < 1 ? COLOR.good : COLOR.warn }}>{fmtIDR(c.diff)}</td>
+                <td className="px-4 py-2 text-xs">{Math.abs(c.diff) < 1 ? <Badge tone="good" colorConfig={COLOR}>sesuai</Badge> : <span style={{ color: COLOR.inkSoft }}>{c.hint}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </ResponsiveTable>
+      </Card>
+
+      <Card colorConfig={COLOR}>
+        <div className="text-sm font-semibold mb-1" style={{ color: COLOR.ink }}>Tutup buku bulanan</div>
+        {closing ? (
+          <div>
+            <div className="text-sm mb-2" style={{ color: COLOR.ink }}>Buku sudah ditutup sampai <b>{fmtDate(closing.date)}</b> <span className="text-xs" style={{ color: COLOR.inkSoft }}>(ditutup {fmtDate(closing.closedAt)})</span></div>
+            {changes.length === 0 ? <Badge tone="good" colorConfig={COLOR}>Tidak ada perubahan pada periode tertutup</Badge> : (
+              <div className="mb-3">
+                <div className="text-xs font-semibold mb-1" style={{ color: COLOR.danger }}>Ada transaksi periode tertutup yang berubah ({changes.length} akun):</div>
+                {changes.map((r) => (
+                  <div key={r.code} className="flex justify-between text-xs py-1 border-t tabular-nums" style={{ borderColor: COLOR.border, color: COLOR.ink }}>
+                    <span>{r.code} {accName(r.code)}</span><span>{fmtIDR(r.was)} → {fmtIDR(r.now)}</span>
+                  </div>
+                ))}
+                <p className="text-[11px] mt-1" style={{ color: COLOR.inkSoft }}>Cek transaksi yang diedit atau dihapus pada bulan tersebut. Jika perubahan memang disengaja dan sudah disetujui, tutup ulang buku untuk memperbarui acuan.</p>
+              </div>
+            )}
+            <div className="flex gap-2 flex-wrap items-end">
+              <Field label="Tutup ulang sampai bulan" colorConfig={COLOR}><TextInput type="month" value={ym} onChange={(e) => setYm(e.target.value)} colorConfig={COLOR} /></Field>
+              <div className="pb-3 flex gap-2"><Button onClick={closeBooks} disabled={busy} colorConfig={COLOR}>Tutup ulang</Button><Button variant="secondary" onClick={reopen} disabled={busy} colorConfig={COLOR}>Buka tutup buku</Button></div>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <p className="text-[11px] mb-2" style={{ color: COLOR.inkSoft }}>Setelah laporan sebuah bulan final, tutup bukunya. Sistem menyimpan saldo semua akun pada akhir bulan itu dan memberi peringatan jika transaksi bulan tersebut diubah atau dihapus kemudian.</p>
+            <div className="flex gap-2 flex-wrap items-end">
+              <Field label="Tutup buku sampai bulan" colorConfig={COLOR}><TextInput type="month" value={ym} onChange={(e) => setYm(e.target.value)} colorConfig={COLOR} /></Field>
+              <div className="pb-3"><Button onClick={closeBooks} disabled={busy} colorConfig={COLOR}>Tutup buku</Button></div>
+            </div>
+          </div>
+        )}
+      </Card>
     </div>
   );
 }
