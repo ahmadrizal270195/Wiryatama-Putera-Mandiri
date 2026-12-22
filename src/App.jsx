@@ -1076,6 +1076,15 @@ function PharmaERP({ userEmail, onLogout }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem("erp-sidebar-collapsed") === "1"; } catch { return false; }
   });
+  // Kelompok menu yang dilipat (disimpan per browser); kelompok yang berisi menu aktif selalu terbuka
+  const [closedGroups, setClosedGroups] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("erp-closed-groups") || "[]"); } catch { return []; }
+  });
+  const toggleGroup = (title) => setClosedGroups((prev) => {
+    const next = prev.includes(title) ? prev.filter((t) => t !== title) : [...prev, title];
+    try { localStorage.setItem("erp-closed-groups", JSON.stringify(next)); } catch {}
+    return next;
+  });
   const toggleSidebar = () => {
     setSidebarCollapsed((prev) => {
       const next = !prev;
@@ -1944,14 +1953,26 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
             <div className={`${isMobile ? "relative" : "relative flex-1 min-h-0 overflow-y-auto hide-scrollbar"} ${collapsed ? "px-2" : "px-4"}`}>
               {/* Menu per kelompok */}
               <nav className="space-y-1 pb-2">
-                {sections.filter((s) => s.items.length).map((s, si) => (
+                {sections.filter((s) => s.items.length).map((s, si) => {
+                  const canFold = si > 0 && !collapsed;
+                  const folded = canFold && closedGroups.includes(s.title) && !s.items.some((n) => n.id === tab);
+                  return (
                   <div key={s.title} className="space-y-1">
                     {!collapsed ? (
-                      <div className={`px-3 text-[11px] font-semibold uppercase tracking-wider mb-2 ${si === 0 ? "" : "mt-5"}`} style={{ color: SB.title }}>{s.title}</div>
+                      canFold ? (
+                        <button type="button" onClick={() => toggleGroup(s.title)} aria-expanded={!folded}
+                          className="w-full flex items-center justify-between px-3 text-[11px] font-semibold uppercase tracking-wider mb-2 mt-5 cursor-pointer"
+                          style={{ color: SB.title }}>
+                          <span>{s.title}</span>
+                          <ChevronDown size={13} style={{ transform: folded ? "rotate(-90deg)" : "none", transition: "transform .2s" }} />
+                        </button>
+                      ) : (
+                        <div className="px-3 text-[11px] font-semibold uppercase tracking-wider mb-2" style={{ color: SB.title }}>{s.title}</div>
+                      )
                     ) : (
                       si > 0 && <div className="my-3 mx-2 border-t" style={{ borderColor: SB.border }} />
                     )}
-                    {s.items.map((n) => {
+                    {!folded && s.items.map((n) => {
                       const Icon = n.icon;
                       const active = tab === n.id;
                       return (
@@ -1971,7 +1992,8 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
                       );
                     })}
                   </div>
-                ))}
+                  );
+                })}
               </nav>
             </div>
 
