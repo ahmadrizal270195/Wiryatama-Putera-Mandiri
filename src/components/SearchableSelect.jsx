@@ -17,7 +17,7 @@ import { ChevronDown, Search, X } from "lucide-react";
 // ============================================================================
 
 const FALLBACK = {
-  light: { surface: "#FFFFFF", border: "#E2E8F0", ink: "#1E293B", inkSoft: "#64748B", cardSoft: "#F8FAFC", primary: "#059669", primarySoft: "#ECFDF5" },
+  light: { surface: "#FDFEFD", border: "#E2E8F0", ink: "#1E293B", inkSoft: "#64748B", cardSoft: "#F8FAFC", primary: "#059669", primarySoft: "#ECFDF5" },
   dark: { surface: "#0F172A", border: "#334155", ink: "#F8FAFC", inkSoft: "#94A3B8", cardSoft: "#1E293B", primary: "#34D399", primarySoft: "rgba(16, 185, 129, 0.15)" },
 };
 

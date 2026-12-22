@@ -54,16 +54,16 @@ import { todayISO, toLocalDateStr, startOfMonthISO, isThisMonth, fmtDate, daysUn
 
 const THEME = {
   light: {
-    bg: "#F3F6F5",
-    surface: "#FFFFFF",     // Kotak dashboard berwarna putih di mode terang
-    card: "#FFFFFF",
-    cardSoft: "#F8FAF9",
-    border: "#E1E8E5",
-    ink: "#10241E",          // Teks gelap
+    bg: "#E9EEEC",           // Latar sedikit lebih gelap supaya tidak silau
+    surface: "#FBFCFB",     // Putih yang dilembutkan (bukan putih murni)
+    card: "#FBFCFB",
+    cardSoft: "#F2F6F4",
+    border: "#D5DEDA",
+    ink: "#1C2F28",          // Teks gelap
     inkSoft: "#5B6F68",
     primary: "#0B6B50",
     primarySoft: "#E3F3EC",
-    sidebarBg: "#FFFFFF",    // Sidebar putih di mode terang (gaya WHISys)
+    sidebarBg: "#FBFCFB",    // Sidebar putih di mode terang (gaya WHISys)
     accent: "#0B7A5B",
     danger: "#B42318",
     dangerSoft: "#FDEEEC",
@@ -1773,16 +1773,18 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       color: #E6F0EC !important;
     }
   ` : `
+    /* Putih murni dilembutkan supaya tidak silau */
+    .bg-white { background-color: #FBFCFB !important; }
     /* FIX INPUT FIELD MODE TERANG */
     input, select, textarea {
-      background-color: #FFFFFF !important;
-      color: #10241E !important;
+      background-color: #FDFEFD !important;
+      color: #1C2F28 !important;
       border-color: #D6E0DC !important;
     }
 
     select option {
-      background-color: #FFFFFF !important;
-      color: #10241E !important;
+      background-color: #FDFEFD !important;
+      color: #1C2F28 !important;
     }
 
     table tbody tr:hover {
@@ -1851,7 +1853,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       {/* HEADER HP / MOBILE NAV BAR */}
       {isMobile && (
         <div className="flex items-center justify-between gap-2 px-3 py-2.5 sticky top-0 z-30 border-b no-print"
-          style={{ background: isDarkMode ? "#0D161A" : "#FFFFFF", borderColor: APP_COLOR.border, boxShadow: "0 1px 3px rgba(15,23,42,0.06)" }}>
+          style={{ background: isDarkMode ? "#0D161A" : "#FBFCFB", borderColor: APP_COLOR.border, boxShadow: "0 1px 3px rgba(15,23,42,0.06)" }}>
           <button type="button" onClick={() => { setTab("dashboard"); setMobileMenuOpen(false); }} title="Kembali ke Dashboard" aria-label="Kembali ke Dashboard" className="flex items-center gap-2 min-w-0 text-left cursor-pointer">
             <img src="/logo-mark.png" alt="Logo" className="h-9 w-9 object-contain shrink-0" />
             <div className="min-w-0">
@@ -1887,7 +1889,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       {(() => {
         const collapsed = sidebarCollapsed && !isMobile;
         const SB = {
-          bg: isDarkMode ? "#0D161A" : "#FFFFFF",
+          bg: isDarkMode ? "#0D161A" : "#FBFCFB",
           border: isDarkMode ? "#1B2A30" : "#E1E8E5",
           title: isDarkMode ? "#8FA8A0" : "#5B6F68",
         };
