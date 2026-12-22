@@ -1895,12 +1895,13 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
           { title: "Utama", ids: ["dashboard"] },
           { title: "Master Data", ids: ["products", "stock", "suppliers", "customers"] },
           { title: "Transaksi", ids: ["purchases", "sales", "finance"] },
-          { title: "Laporan & Kontrol", ids: ["reports", "keuangan", "qa", "settings", "activity"] },
+          { title: "Laporan & Kontrol", ids: ["reports", "keuangan", "qa"] },
+          { title: "Sistem", ids: ["settings", "activity"], fixed: true },
         ];
         const grouped = new Set(GROUPS.flatMap((g) => g.ids));
         const sections = GROUPS.map((g) => ({ ...g, items: NAV.filter((n) => g.ids.includes(n.id)) }));
         const others = NAV.filter((n) => !grouped.has(n.id));
-        if (others.length) sections[sections.length - 1].items.push(...others);
+        if (others.length) sections[sections.length - 2].items.push(...others);
         const syncColor = syncState === "error" ? "#EF4444" : syncState === "syncing" ? "#F59E0B" : "#10B981";
         const syncText = syncState === "syncing" ? "Menyinkron..." : syncState === "error" ? "Gagal sync" : `Tersinkron ${new Date(lastSync).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`;
         return (
@@ -1954,8 +1955,8 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
               {/* Menu per kelompok */}
               <nav className="space-y-1 pb-2">
                 {sections.filter((s) => s.items.length).map((s, si) => {
-                  const canFold = si > 0 && !collapsed;
-                  const folded = canFold && closedGroups.includes(s.title);
+                  const canFold = si > 0 && !s.fixed && !collapsed;
+                  const folded = canFold && closedGroups.includes(s.title) && !s.items.some((n) => n.id === tab);
                   return (
                   <div key={s.title} className="space-y-1">
                     {!collapsed ? (
@@ -1972,7 +1973,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
                     ) : (
                       si > 0 && <div className="my-3 mx-2 border-t" style={{ borderColor: SB.border }} />
                     )}
-                    {(folded ? s.items.filter((n) => n.id === tab) : s.items).map((n) => {
+                    {!folded && s.items.map((n) => {
                       const Icon = n.icon;
                       const active = tab === n.id;
                       return (
