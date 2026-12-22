@@ -11,7 +11,7 @@ import {
   AlertTriangle, Plus, X, Trash2, Search, Boxes, ArrowUpRight, ArrowDownRight,
   Loader2, Calendar, Printer, Wallet, Receipt, CreditCard, PiggyBank, BarChart3, Landmark,
   FileText, LogOut, Phone, Mail, MapPin, ShieldCheck, ArrowRight, Lock, MessageSquare, ShieldAlert, Download, Upload,
-  Moon, Sun, Bell, ChevronLeft, ChevronRight, Menu as MenuIcon, Database, SlidersHorizontal, ChevronDown, ClipboardCheck, History
+  Moon, Sun, Bell, ChevronLeft, ChevronRight, Menu as MenuIcon, Database, SlidersHorizontal, ChevronDown, ClipboardCheck, History, Gauge
 } from "lucide-react";
 import { 
   auth, 
@@ -33,6 +33,7 @@ import QAView from "./modules/QAModule";
 import InstansiFixPanel from "./modules/InstansiFixPanel";
 import PPNReport from "./modules/PPNReport";
 import KeuanganModule from "./modules/KeuanganModule";
+import ManagerDashboard from "./modules/ManagerDashboard";
 import { computePnL } from "./pnl";
 import StockValueReport from "./modules/StockValueReport";
 
@@ -1555,6 +1556,7 @@ function PharmaERP({ userEmail, onLogout }) {
   { id: "sales", label: "Penjualan", icon: ShoppingCart, requiresFinance: false },
   { id: "finance", label: "Finance", icon: Wallet, requiresFinance: true },
   { id: "reports", label: "Laporan", icon: BarChart3, requiresFinance: false },
+  { id: "manajer", label: "Dasbor Manajer", icon: Gauge, requiresFinance: true },
   { id: "keuangan", label: "Keuangan", icon: Landmark, requiresFinance: true },
   { id: "qa", label: "APJ / PJT", icon: ClipboardCheck, requiresFinance: false },
   { id: "settings", label: "Pengaturan", icon: ShieldCheck, requiresFinance: true },
@@ -1580,7 +1582,7 @@ const isQAOfficer = myClasses(qaOfficers, userEmail).length > 0;
 const canOpenQA = currentUserAccess.includes("qa") || isQAOfficer || isHardAdmin;
 // Boleh buka Finance & Laba Rugi: super admin, role Finance, atau yang dicentang akses modul Finance.
 const isFinanceOrAdmin = isHardAdmin || myRole === "finance" || currentUserAccess.includes("finance");
-const NAV = ALL_NAV.filter((n) => (n.id === "qa" ? canOpenQA : n.id === "activity" ? isHardAdmin : n.id === "keuangan" ? isFinanceOrAdmin : currentUserAccess.includes(n.id)));
+const NAV = ALL_NAV.filter((n) => (n.id === "qa" ? canOpenQA : n.id === "activity" ? isHardAdmin : (n.id === "keuangan" || n.id === "manajer") ? isFinanceOrAdmin : currentUserAccess.includes(n.id)));
 // Identitas pencatat untuk Log Aktivitas
 setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHardAdmin ? "Super Admin" : (currentUser?.role || "") });
 
@@ -1897,7 +1899,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
           { title: "Utama", ids: ["dashboard"] },
           { title: "Master Data", ids: ["products", "stock", "suppliers", "customers"] },
           { title: "Transaksi", ids: ["purchases", "sales", "finance"] },
-          { title: "Laporan & Kontrol", ids: ["reports", "keuangan", "qa"] },
+          { title: "Laporan & Kontrol", ids: ["manajer", "reports", "keuangan", "qa"] },
           { title: "Sistem", ids: ["settings", "activity"], fixed: true },
         ];
         const grouped = new Set(GROUPS.flatMap((g) => g.ids));
@@ -2185,6 +2187,16 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
       todayISO={todayISO} 
       fmtDate={fmtDate} 
       fmtIDR={fmtIDR}
+    />
+  ) : <AccessDenied />
+)}
+        {/* DASBOR MANAJER */}
+{tab === "manajer" && (
+  isFinanceOrAdmin ? (
+    <ManagerDashboard
+      {...{ invoices, paymentsIn, pInvoices, expenses, customers, sos, batches, products, invoiceTotal, invoiceSisa, invoiceReturnedAmount, pInvoiceTotal,
+            findName, todayISO, fmtDate, fmtIDR, settledAmount, stockByProduct }}
+      COLOR={APP_COLOR}
     />
   ) : <AccessDenied />
 )}
