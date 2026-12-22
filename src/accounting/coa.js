@@ -23,7 +23,7 @@ export const AC = {
   PENJUALAN: "4-1000", RETUR_PENJUALAN: "4-1100", DISKON_PENJUALAN: "4-1200", PENDAPATAN_ONGKIR: "4-2000", PENDAPATAN_LAIN: "4-9000",
   HPP: "5-1000",
   GAJI: "6-1100", UANG_MAKAN: "6-1150", SEWA: "6-1200", TRANSPORTASI: "6-1300", UTILITAS: "6-1400", LISTRIK: "6-1410", INTERNET: "6-1420", PERIZINAN: "6-1500",
-  FEE_PENJUALAN: "6-1600", ONGKIR_PEMBELIAN: "6-1700", PEMUSNAHAN: "6-1800", ADMIN_BANK: "6-1900", BEBAN_LAIN: "6-9000",
+  FEE_PENJUALAN: "6-1600", ONGKIR_PEMBELIAN: "6-1700", PEMUSNAHAN: "6-1800", ADMIN_BANK: "6-1900", SELISIH_STOK: "6-1950", BEBAN_LAIN: "6-9000",
 };
 
 export const DEFAULT_ACCOUNTS = [
@@ -61,6 +61,7 @@ export const DEFAULT_ACCOUNTS = [
   { code: AC.FEE_PENJUALAN, name: "Beban Fee Penjualan", type: "beban", system: true },
   { code: AC.ONGKIR_PEMBELIAN, name: "Beban Ongkir Pembelian", type: "beban", system: true },
   { code: AC.PEMUSNAHAN, name: "Beban Pemusnahan Stok", type: "beban", system: true },
+  { code: AC.SELISIH_STOK, name: "Beban Selisih Stok (Opname)", type: "beban", system: true },
   { code: AC.ADMIN_BANK, name: "Beban Admin Bank & Potongan Pelanggan", type: "beban", system: true },
   { code: AC.BEBAN_LAIN, name: "Beban Lain-lain", type: "beban", system: true },
 ];

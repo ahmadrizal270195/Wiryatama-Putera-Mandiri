@@ -5,7 +5,7 @@ import { computeBill } from "../billing";
 import { settledAmount, potonganOf } from "../paymentDeductions";
 import { diskonDPP } from "../billing";
 import { disposalValue, PREPAID_CATEGORY } from "../expenseRules";
-import { ACCOUNT_TYPES, DEFAULT_CASH_ACCOUNTS, withAccountingDefaults, allAccounts, normalSide, typeOf } from "../accounting/coa";
+import { AC, ACCOUNT_TYPES, DEFAULT_CASH_ACCOUNTS, withAccountingDefaults, allAccounts, normalSide, typeOf } from "../accounting/coa";
 import { buildJournals, accountBalances } from "../accounting/journal";
 import CashRecon from "./AccountingRecon";
 import { Ledger, TrialBalance, BalanceSheet, CashFlow } from "./AccountingReports";
@@ -15,10 +15,10 @@ export const ACCOUNTING_KEY = "erp-accounting";
 // sama dengan data lain, karena dokumen format lama (erp_data) sudah terkunci untuk tulis setelah migrasi.
 const CONFIG_ID = "config";
 const stripId = (it) => { const { id, ...rest } = it || {}; return rest; };
-const TYPE_LABEL = { penjualan: "Penjualan", retur_jual: "Retur Jual", terima: "Terima Bayar", dp: "DP Pelanggan", pembelian: "Pembelian", retur_beli: "Retur Beli", bayar: "Bayar Supplier", biaya: "Biaya", amortisasi: "Amortisasi", pemusnahan: "Pemusnahan", manual: "Manual", saldo_awal: "Saldo Awal" };
+const TYPE_LABEL = { penjualan: "Penjualan", retur_jual: "Retur Jual", terima: "Terima Bayar", dp: "DP Pelanggan", pembelian: "Pembelian", retur_beli: "Retur Beli", bayar: "Bayar Supplier", biaya: "Biaya", amortisasi: "Amortisasi", pemusnahan: "Pemusnahan", opname: "Opname Stok", setor_pajak: "Setor PPN", kompensasi_ppn: "Kompensasi PPN", manual: "Manual", saldo_awal: "Saldo Awal" };
 
 export default function AccountingModule(props) {
-  const { invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos, customers, suppliers,
+  const { batches, invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos, customers, suppliers,
     invoiceProfit, invoiceDPAmount, invoiceReturnedAmount, findName, fmtIDR, fmtDate, todayISO, notify, uid, COLOR, pnlView, companyName } = props;
   const [settings, setSettings] = useState(null);
   const [tab, setTab] = useState(pnlView ? "pnl" : "akun");
@@ -84,17 +84,17 @@ export default function AccountingModule(props) {
     if (!settings) return { entries: [], problems: [] };
     const h = { today: todayISO(), computeBill, diskonDPP, settledAmount, potonganOf, disposalValue, prepaidCategory: PREPAID_CATEGORY, invoiceProfit, invoiceDPAmount, invoiceReturnedAmount,
       nameOf: (kind, id) => (id ? findName(kind === "customer" ? customers : suppliers, id) : "") };
-    return buildJournals({ invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos }, h, settings);
-  }, [settings, invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos, customers, suppliers]);
+    return buildJournals({ batches, invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos }, h, settings);
+  }, [settings, batches, invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos, customers, suppliers]);
   const balances = useMemo(() => accountBalances(entries), [entries]);
   const signed = (acc) => { const b = balances[acc.code] || 0; return normalSide(acc) === "D" ? b : -b; };
 
   if (!settings) return <div className="text-sm py-6" style={{ color: COLOR.inkSoft }}>Memuat pengaturan akuntansi...</div>;
   const ready = !!settings.startDate;
   // Urutan tab menu Keuangan. Laba Rugi (operasional) dikirim dari KeuanganModule lewat pnlView.
-  const TABS = [["akun", "Daftar Akun"], ["saldo", "Saldo Awal"], ["jurnal", "Jurnal"], ["kas", "Kas & Bank"], ["buku", "Buku Besar"], ["nsaldo", "Neraca Saldo"], ["neraca", "Neraca"],
+  const TABS = [["akun", "Daftar Akun"], ["saldo", "Saldo Awal"], ["jurnal", "Jurnal"], ["kas", "Kas & Bank"], ["pajak", "Pajak PPN"], ["buku", "Buku Besar"], ["nsaldo", "Neraca Saldo"], ["neraca", "Neraca"],
     ...(pnlView ? [["pnl", "Laba Rugi"]] : []), ["aruskas", "Arus Kas"], ["atur", "Pengaturan"]];
-  const needsStart = ["saldo", "jurnal", "kas", "buku", "nsaldo", "neraca", "aruskas"].includes(tab);
+  const needsStart = ["saldo", "jurnal", "kas", "pajak", "buku", "nsaldo", "neraca", "aruskas"].includes(tab);
 
   return (
     <div>
@@ -120,6 +120,7 @@ export default function AccountingModule(props) {
       {tab === "akun" && <Accounts {...{ settings, persist, accounts, signed, fmtIDR, COLOR, notify, busy }} />}
       {tab === "saldo" && ready && <Opening {...{ settings, persist, accounts, entries, fmtIDR, COLOR, busy, fmtDate }} />}
       {tab === "kas" && ready && <CashBank {...{ cashAccounts, accounts, signed, balances, entries, settings, persist, busy, notify, uid, statements, saveStatements, todayISO, fmtIDR, fmtDate, COLOR }} />}
+      {tab === "pajak" && ready && <TaxPPN {...{ entries, settings, persist, cashAccounts, accName, fmtIDR, fmtDate, todayISO, uid, notify, COLOR, busy }} />}
       {tab === "buku" && ready && <Ledger {...{ entries, accounts, settings, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
       {tab === "nsaldo" && ready && <TrialBalance {...{ entries, accounts, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
       {tab === "neraca" && ready && <BalanceSheet {...{ entries, accounts, fmtIDR, fmtDate, todayISO, COLOR, companyName }} />}
@@ -307,6 +308,93 @@ function CashBalances({ cashAccounts, accounts, signed, fmtIDR, COLOR }) {
         </tbody>
       </ResponsiveTable>
       <p className="text-[11px] mt-3" style={{ color: COLOR.inkSoft }}>Saldo ini hasil hitungan dari Saldo Awal + transaksi. Cocokkan dengan rekening koran / uang fisik. Kalau berbeda, biasanya ada transaksi yang belum dicatat (setoran, transfer antar rekening, biaya bank), yang bisa dicatat lewat Jurnal Manual. Saldo negatif berarti pencatatan keluar lebih besar dari saldo awal plus penerimaan.</p>
+    </div>
+  );
+}
+
+// ---------------- PAJAK PPN: ringkasan bulanan + catat setoran ----------------
+function TaxPPN({ entries, settings, persist, cashAccounts, fmtIDR, fmtDate, todayISO, uid, notify, COLOR, busy }) {
+  const [modal, setModal] = useState(null);
+  const banks = cashAccounts.filter((c) => c.kind === "bank");
+  const months = {};
+  const row = (m) => (months[m] = months[m] || { keluaran: 0, masukan: 0, setor: 0 });
+  entries.forEach((e) => {
+    if (e.type === "kompensasi_ppn") return;
+    const m = e.date.slice(0, 7);
+    e.lines.forEach((l) => {
+      if (l.code === AC.PPN_KELUARAN) {
+        if (e.type === "setor_pajak") row(m).setor += l.debit; else if (e.type !== "saldo_awal") row(m).keluaran += l.credit - l.debit;
+      }
+      if (l.code === AC.PPN_MASUKAN && e.type !== "saldo_awal") row(m).masukan += l.debit - l.credit;
+    });
+  });
+  const list = Object.keys(months).sort().reverse();
+  const bal = entries.reduce((s, e) => s + e.lines.filter((l) => l.code === AC.PPN_KELUARAN).reduce((t, l) => t + l.credit - l.debit, 0), 0);
+  const payments = (settings.taxPayments || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+
+  async function save() {
+    const amount = Number(modal.amount);
+    if (!modal.date || modal.date < settings.startDate) return notify("Tanggal harus di atau setelah tanggal mulai pembukuan", "danger");
+    if (!(amount > 0)) return notify("Jumlah setoran harus lebih dari 0", "danger");
+    const item = { id: uid(), date: modal.date, amount, accountId: modal.accountId || "", note: modal.note.trim() };
+    if (await persist({ ...settings, taxPayments: [...(settings.taxPayments || []), item] }, "Setoran PPN dicatat")) setModal(null);
+  }
+  async function del(t) {
+    if (!confirm(`Hapus setoran PPN ${fmtIDR(t.amount)} tanggal ${fmtDate(t.date)}?`)) return;
+    persist({ ...settings, taxPayments: (settings.taxPayments || []).filter((x) => x.id !== t.id) }, "Setoran PPN dihapus");
+  }
+  const th = "px-4 py-2 font-medium text-xs uppercase tracking-wide";
+  return (
+    <div>
+      <Card colorConfig={COLOR} className="mb-3 !p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs" style={{ color: COLOR.inkSoft }}>Saldo PPN yang masih harus disetor (setelah dikurangi PPN Masukan bulan yang sudah lewat)</div>
+            <div className="text-xl font-extrabold tabular-nums" style={{ color: bal >= 0 ? COLOR.ink : COLOR.good }}>{fmtIDR(Math.abs(bal))} <span className="text-xs font-medium" style={{ color: COLOR.inkSoft }}>{bal >= 0 ? "kurang bayar" : "lebih bayar"}</span></div>
+          </div>
+          <Button onClick={() => setModal({ date: todayISO(), amount: "", accountId: "", note: "" })} colorConfig={COLOR}>+ Catat setoran PPN</Button>
+        </div>
+        <p className="text-[11px] mt-2" style={{ color: COLOR.inkSoft }}>PPN Masukan tiap bulan yang sudah berakhir dikompensasikan otomatis ke PPN Keluaran (jurnal "Kompensasi PPN"). Setoran ke kas negara dicatat di sini, bukan di Biaya Operasional, supaya tidak masuk beban di Laba Rugi.</p>
+      </Card>
+      <ResponsiveTable minWidth={600} colorConfig={COLOR}>
+        <thead><tr style={{ background: COLOR.primarySoft }}>{["Bulan", "PPN Keluaran", "PPN Masukan", "Kurang / (lebih) bayar", "Disetor"].map((h, i) => <th key={i} className={`${th} ${i ? "text-right" : "text-left"}`} style={{ color: COLOR.inkSoft }}>{h}</th>)}</tr></thead>
+        <tbody>
+          {list.map((m) => { const r = months[m]; const net = r.keluaran - r.masukan; return (
+            <tr key={m} style={{ borderTop: `1px solid ${COLOR.border}` }}>
+              <td className="px-4 py-2 text-sm" style={{ color: COLOR.ink }}>{m}</td>
+              <td className="px-4 py-2 text-sm tabular-nums text-right" style={{ color: COLOR.ink }}>{fmtIDR(r.keluaran)}</td>
+              <td className="px-4 py-2 text-sm tabular-nums text-right" style={{ color: COLOR.ink }}>{fmtIDR(r.masukan)}</td>
+              <td className="px-4 py-2 text-sm tabular-nums text-right font-semibold" style={{ color: COLOR.ink }}>{net >= 0 ? fmtIDR(net) : `(${fmtIDR(-net)})`}</td>
+              <td className="px-4 py-2 text-sm tabular-nums text-right" style={{ color: COLOR.ink }}>{fmtIDR(r.setor)}</td>
+            </tr>); })}
+          {list.length === 0 && <tr><td colSpan={5} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Belum ada transaksi ber-PPN.</td></tr>}
+        </tbody>
+      </ResponsiveTable>
+      {payments.length > 0 && (
+        <div className="mt-4">
+          <div className="text-xs font-semibold mb-1" style={{ color: COLOR.inkSoft }}>Riwayat setoran</div>
+          {payments.map((t) => (
+            <div key={t.id} className="flex justify-between items-center text-sm py-1.5 border-t" style={{ borderColor: COLOR.border, color: COLOR.ink }}>
+              <span>{fmtDate(t.date)} · {cashAccounts.find((c) => c.id === t.accountId)?.name || "Otomatis (rekening PT)"}{t.note ? ` · ${t.note}` : ""}</span>
+              <span className="tabular-nums">{fmtIDR(t.amount)} <button className="ml-2 text-xs cursor-pointer" style={{ color: COLOR.danger }} onClick={() => del(t)}>Hapus</button></span>
+            </div>
+          ))}
+        </div>
+      )}
+      {modal && (
+        <Modal title="Catat Setoran PPN" onClose={() => setModal(null)} colorConfig={COLOR}>
+          <Field label="Tanggal bayar" colorConfig={COLOR}><TextInput type="date" value={modal.date} onChange={(e) => setModal({ ...modal, date: e.target.value })} colorConfig={COLOR} /></Field>
+          <Field label="Jumlah disetor (Rp)" colorConfig={COLOR}><TextInput type="number" value={modal.amount} onChange={(e) => setModal({ ...modal, amount: e.target.value })} colorConfig={COLOR} /></Field>
+          <Field label="Dibayar dari rekening" colorConfig={COLOR}>
+            <Select value={modal.accountId} onChange={(e) => setModal({ ...modal, accountId: e.target.value })} colorConfig={COLOR}>
+              <option value="">Otomatis: rekening PT</option>
+              {cashAccounts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Catatan (opsional)" colorConfig={COLOR}><TextInput value={modal.note} onChange={(e) => setModal({ ...modal, note: e.target.value })} placeholder="Contoh: SPT Masa PPN November 2026" colorConfig={COLOR} /></Field>
+          <Button onClick={save} disabled={busy} className="w-full justify-center mt-2" colorConfig={COLOR}>Simpan</Button>
+        </Modal>
+      )}
     </div>
   );
 }

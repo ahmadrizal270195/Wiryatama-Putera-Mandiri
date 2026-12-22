@@ -16,6 +16,8 @@
 //   Bayar supplier: D Hutang ; K Kas/Bank
 //   Biaya         : D Beban ; K Kas/Bank   (sewa dimuka: D Sewa Dimuka, lalu amortisasi bulanan)
 //   Pemusnahan    : D Beban Pemusnahan ; K Persediaan
+//   Opname stok   : D/K Persediaan ; K/D Selisih Stok
+//   Setor PPN     : D PPN Keluaran ; K Kas/Bank   (PPN Masukan bulanan dikompensasikan otomatis)
 //   Saldo awal    : sesuai isian (sisi normal tiap akun); selisihnya otomatis ke Saldo Laba Ditahan
 // =====================================================================
 import { AC, EXPENSE_ACCOUNT, DEFAULT_CASH_ACCOUNTS, allAccounts, normalSide } from "./coa";
@@ -156,7 +158,8 @@ export function buildJournals(data, h, settings) {
       if (!y0 || !m0) return;
       for (let k = 0; k < 12; k++) {
         const idx = m0 - 1 + k, y = y0 + Math.floor(idx / 12), m = idx % 12;
-        const date = `${y}-${pad(m + 1)}-${pad(lastDayOf(y, m))}`;
+        // Beban sewa diakui sejak awal tiap bulan (bulan pertama: tanggal bayar), sama dengan Laba Rugi
+        const date = k === 0 ? e.date : `${y}-${pad(m + 1)}-01`;
         if (date > today) break;
         add({ id: `amort:${e.id}:${k}`, date, type: "amortisasi", ref: "Amortisasi sewa", memo: `Amortisasi sewa ${k + 1}/12`, lines: [dr(AC.SEWA, amt / 12), cr(AC.SEWA_DIMUKA, amt / 12)] });
       }
@@ -170,6 +173,37 @@ export function buildJournals(data, h, settings) {
     const v = h.disposalValue(d);
     add({ id: `musnah:${d.id}`, date: d.date, type: "pemusnahan", ref: d.noBA, memo: `Pemusnahan stok (${d.reason || "-"})`, lines: [dr(AC.PEMUSNAHAN, v), cr(AC.PERSEDIAAN, v)] });
   });
+
+  // ---- Penyesuaian stok (opname): selisih qty x harga pokok batch ----
+  (data.batches || []).forEach((b) => {
+    (b.adjustLog || []).forEach((a) => {
+      const v = num(a.delta) * num(b.costPrice);
+      if (Math.abs(v) < 0.5) return;
+      add({ id: `opname:${a.id}`, date: a.date, type: "opname", ref: "Opname", memo: `Penyesuaian stok batch ${b.batchNo || "-"}${a.reason ? ` (${a.reason})` : ""}`,
+        lines: v > 0 ? [dr(AC.PERSEDIAAN, v), cr(AC.SELISIH_STOK, v)] : [dr(AC.SELISIH_STOK, -v), cr(AC.PERSEDIAAN, -v)] });
+    });
+  });
+
+  // ---- Setoran PPN & kompensasi PPN Masukan ----
+  (settings.taxPayments || []).forEach((t) => {
+    add({ id: `setor:${t.id}`, date: t.date, type: "setor_pajak", ref: "Setor PPN", memo: t.note || "Setoran PPN", taxId: t.id,
+      lines: [dr(AC.PPN_KELUARAN, num(t.amount)), cr(t.accountId ? (cash.find((c) => c.id === t.accountId)?.code || defaultPayAccount) : defaultPayAccount, num(t.amount))] });
+  });
+  {
+    // PPN Masukan tiap bulan yang sudah lewat dikompensasikan ke PPN Keluaran (hasilnya = kurang/lebih bayar bulan itu)
+    const byMonth = {};
+    entries.forEach((e) => {
+      if (e.type === "kompensasi_ppn") return;
+      e.lines.forEach((l) => { if (l.code === AC.PPN_MASUKAN) { const m = e.date.slice(0, 7); byMonth[m] = (byMonth[m] || 0) + l.debit - l.credit; } });
+    });
+    Object.entries(byMonth).forEach(([m, v]) => {
+      const [y, mo] = m.split("-").map(Number);
+      const date = `${m}-${pad(lastDayOf(y, mo - 1))}`;
+      if (date > today || Math.abs(v) < 0.5) return;
+      add({ id: `kompensasi:${m}`, date, type: "kompensasi_ppn", ref: "Kompensasi PPN", memo: `PPN Masukan ${m} dikompensasikan ke PPN Keluaran`,
+        lines: v > 0 ? [dr(AC.PPN_KELUARAN, v), cr(AC.PPN_MASUKAN, v)] : [dr(AC.PPN_MASUKAN, -v), cr(AC.PPN_KELUARAN, -v)] });
+    });
+  }
 
   // ---- Jurnal manual ----
   (settings.manual || []).forEach((m) => add({ id: `manual:${m.id}`, date: m.date, type: "manual", ref: m.ref || "Manual", memo: m.memo, manualId: m.id,

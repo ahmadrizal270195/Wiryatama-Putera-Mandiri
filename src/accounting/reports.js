@@ -111,6 +111,8 @@ export function cashFlow(entries, accounts, from, to) {
 
     if (e.type === "terima" || e.type === "dp") return put("operasi", "Penerimaan dari pelanggan (termasuk DP)", delta);
     if (e.type === "bayar") return put("operasi", "Pembayaran ke supplier", delta);
+    if (e.type === "setor_pajak") return put("operasi", "Setoran PPN", delta);
+    if (e.type === "opname") return put("operasi", "Lain-lain operasional", delta);
     if (e.type === "biaya") return put("operasi", "Pembayaran biaya operasional", delta);
     if (e.type === "manual") {
       const counter = e.lines.filter((l) => !cashCodes.has(l.code)).sort((a, b) => (num(b.debit) + num(b.credit)) - (num(a.debit) + num(a.credit)))[0];

@@ -2167,7 +2167,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
 {tab === "keuangan" && (
   isFinanceOrAdmin ? (
     <KeuanganModule
-      {...{ invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos, customers, suppliers,
+      {...{ batches, invoices, pInvoices, paymentsIn, paymentsOut, expenses, disposals, returns, pReturns, sos, customers, suppliers,
             invoiceProfit, invoiceDPAmount, invoiceReturnedAmount, findName, notify, uid, todayISO, fmtDate, fmtIDR }}
       COLOR={APP_COLOR}
       companyName={(companyProfile || COMPANY_PROFILE)?.name}

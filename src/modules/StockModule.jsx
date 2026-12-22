@@ -53,6 +53,7 @@ export default function StockView(props) {
         ? { 
             ...b, 
             qty: newQty,
+            adjustLog: [...(b.adjustLog || []), { id: uid(), date: todayISO(), delta: newQty - (Number(b.qty) || 0), reason: adjustReason.trim() }],
             lastAdjustedAt: todayISO(),
             lastAdjustedReason: adjustReason.trim()
           } 
