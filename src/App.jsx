@@ -46,6 +46,7 @@ import { invoiceSoIds, invoiceHasSO } from "./invoiceLinks";
 import { saveListsAtomic } from "./storage";
 import { setAtomicCommitter, currentAtomicScope, queueAtomic } from "./atomicScope";
 import { setPaymentSettings, PAYMENT_GROUPS } from "./print";
+import NumberInput from "./components/NumberInput";
 import ActivityLogView from "./modules/ActivityLogModule";
 import { logActivity, logListChange, setActivityActor } from "./activityLog";
 import { todayISO, toLocalDateStr, startOfMonthISO, isThisMonth, fmtDate, daysUntil } from "./dateUtils";
@@ -957,34 +958,14 @@ function TextInput(props) {
     return <DateInput {...props} />;
   }
 
-  // TANGANI LOGIKA INPUT ANGKA SECARA GLOBAL
+  // Input angka: pemisah ribuan titik (lihat NumberInput)
   if (props.type === "number") {
+    const { className, style, ...restProps } = props;
     return (
-      <input
-        {...props}
-        value={props.value === 0 || props.value === "0" ? 0 : props.value || ""}
-        onChange={(e) => {
-          const val = e.target.value;
-          if (!props.onChange) return;
-
-          // Jika dihapus kosong, kirim string kosong "" ke state agar input bisa kosong bersih
-          if (val === "") {
-            e.target.value = "";
-            props.onChange(e);
-          } else {
-            props.onChange(e);
-          }
-        }}
-        onWheel={(e) => {
-          // Lepas fokus saat scroll mouse agar angka tidak bergeser
-          e.target.blur();
-          if (props.onWheel) props.onWheel(e);
-        }}
-        className={
-          "w-full rounded-lg px-3 py-1.5 text-sm outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none " +
-          (props.className || "")
-        }
-        style={{ ...inputStyle, background: APP_COLOR.surface, color: APP_COLOR.ink, ...props.style }}
+      <NumberInput
+        {...restProps}
+        className={"w-full rounded-lg px-3 py-1.5 text-sm outline-none tabular-nums " + (className || "")}
+        style={{ ...inputStyle, background: APP_COLOR.surface, color: APP_COLOR.ink, ...style }}
       />
     );
   }

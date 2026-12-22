@@ -1,4 +1,5 @@
 import React from "react";
+import NumberInput from "./NumberInput";
 import { X, Calendar } from "lucide-react";
 
 export function Eyebrow({ children }) {
@@ -126,22 +127,12 @@ export function TextInput(props) {
 
   if (type === "number") {
     return (
-      <input
+      <NumberInput
         {...rest}
-        type="number"
-        value={value === 0 || value === "0" ? 0 : value || ""}
-        onChange={(e) => {
-          if (!onChange) return;
-          onChange(e);
-        }}
-        onWheel={(e) => {
-          e.target.blur();
-          if (onWheel) onWheel(e);
-        }}
-        className={
-          "w-full rounded-lg px-3 py-1.5 text-sm outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none " +
-          className
-        }
+        value={value}
+        onChange={onChange}
+        onWheel={onWheel}
+        className={"w-full rounded-lg px-3 py-1.5 text-sm outline-none tabular-nums " + className}
         style={baseInputStyle}
       />
     );
