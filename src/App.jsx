@@ -1955,7 +1955,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
               <nav className="space-y-1 pb-2">
                 {sections.filter((s) => s.items.length).map((s, si) => {
                   const canFold = si > 0 && !collapsed;
-                  const folded = canFold && closedGroups.includes(s.title) && !s.items.some((n) => n.id === tab);
+                  const folded = canFold && closedGroups.includes(s.title);
                   return (
                   <div key={s.title} className="space-y-1">
                     {!collapsed ? (
@@ -1972,7 +1972,7 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
                     ) : (
                       si > 0 && <div className="my-3 mx-2 border-t" style={{ borderColor: SB.border }} />
                     )}
-                    {!folded && s.items.map((n) => {
+                    {(folded ? s.items.filter((n) => n.id === tab) : s.items).map((n) => {
                       const Icon = n.icon;
                       const active = tab === n.id;
                       return (
