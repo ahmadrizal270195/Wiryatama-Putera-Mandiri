@@ -1204,8 +1204,6 @@ function PharmaERP({ userEmail, onLogout }) {
       // Hanya jika BELUM PERNAH ada data (pertama kali aplikasi jalan)
       const defaultUsers = [
         { id: "1", email: "ahmadrizal270195@gmail.com", name: "Ahmad Rizal (Super Admin)", role: "admin", access: ["dashboard", "products", "stock", "suppliers", "customers", "purchases", "sales", "finance", "reports", "settings"] },
-        { id: "2", email: "direktur@wiryatamaputera.co.id", name: "Direktur Utama", role: "admin", access: ["dashboard", "products", "stock", "suppliers", "customers", "purchases", "sales", "finance", "reports", "settings"] },
-        { id: "3", email: "admin@wiryatamaputera.co.id", name: "Admin Finance", role: "finance", access: ["dashboard", "products", "customers", "sales", "finance", "reports"] }
       ];
       swap(setUsers)(defaultUsers);
       if (getStorageMode() !== "v2") saveKey(KEYS.users, defaultUsers); // Langsung simpan default ke storage agar panggilan berikutnya terbaca
