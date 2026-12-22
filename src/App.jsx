@@ -3871,7 +3871,7 @@ function SettingsView({ notify, refreshAll, users, saveUsers, currentUserEmail, 
                           </td>
                           <td className="px-4 py-3">
                             <Badge tone={u.role === "admin" ? "good" : "neutral"}>
-                              {u.role === "admin" ? "Super Admin" : u.role === "sales" ? "Sales" : u.role === "gudang" ? "Gudang" : "Staff"}
+                              {u.role === "admin" ? "Super Admin" : u.role === "sales" ? "Sales" : u.role === "gudang" ? "Gudang" : u.role === "finance" ? "Finance" : "Staff"}
                             </Badge>
                           </td>
                           <td className="px-4 py-3">

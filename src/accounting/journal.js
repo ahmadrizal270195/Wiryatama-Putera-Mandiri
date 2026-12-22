@@ -90,7 +90,8 @@ export function buildJournals(data, h, settings) {
       cr(AC.PPN_KELUARAN, bill.ppn), cr(AC.PENDAPATAN_ONGKIR, bill.ongkir),
     ];
     if (dp > 0) { lines.push(dr(AC.UANG_MUKA_PELANGGAN, dp), cr(AC.PIUTANG, dp)); }
-    const cogs = num(profit.cogsNet);
+    // HPP penuh saat faktur; HPP barang yang diretur dibalik pada tanggal retur (lihat jurnal retur penjualan)
+    const cogs = profit.invCogs != null ? num(profit.invCogs) : num(profit.cogsNet);
     if (cogs > 0) lines.push(dr(AC.HPP, cogs), cr(AC.PERSEDIAAN, cogs));
     add({ id: `jual:${inv.id}`, date: inv.date, type: "penjualan", ref: inv.noFaktur, memo: `Penjualan ${name}`.trim(), lines });
   });
@@ -103,12 +104,15 @@ export function buildJournals(data, h, settings) {
     const subTotal = num(h.invoiceReturnedAmount(inv.id));
     if (subTotal <= 0) return;
     const ratio = num(profit.retVal) / subTotal; // nilai subledger (harga item) -> DPP
+    const invCogs = num(profit.invCogs), retCogs = Math.min(num(profit.retCogs), invCogs);
     rets.forEach((r) => {
       const gross = (r.items || []).reduce((s, it) => s + num(it.qty) * num(it.unitPrice), 0);
       const dpp = gross * ratio;
       const diff = gross - dpp; // selisih ke PPN Keluaran (D jika positif)
+      const cogsBack = retCogs * (gross / subTotal); // bagian HPP yang dikembalikan oleh retur ini
       add({ id: `returjual:${r.id}`, date: r.date || inv.date, type: "retur_jual", ref: r.noRetur || inv.noFaktur, memo: `Retur penjualan ${inv.noFaktur}`,
-        lines: [dr(AC.RETUR_PENJUALAN, dpp), diff >= 0 ? dr(AC.PPN_KELUARAN, diff) : cr(AC.PPN_KELUARAN, -diff), cr(AC.PIUTANG, gross)] });
+        lines: [dr(AC.RETUR_PENJUALAN, dpp), diff >= 0 ? dr(AC.PPN_KELUARAN, diff) : cr(AC.PPN_KELUARAN, -diff), cr(AC.PIUTANG, gross),
+          dr(AC.PERSEDIAAN, cogsBack, "Barang retur kembali ke stok"), cr(AC.HPP, cogsBack)] });
     });
   });
 
@@ -126,7 +130,7 @@ export function buildJournals(data, h, settings) {
     const lines = [
       dr(acc, num(p.amount)), dr(AC.PPN_KELUARAN, pot("ppn"), "PPN dipungut pelanggan"),
       dr(AC.PPH_DIMUKA, pot("pph22") + pot("pph23"), "PPh dipotong pelanggan"),
-      dr(AC.ADMIN_BANK, pot("admin") + pot("lain")), cr(AC.PIUTANG, h.settledAmount(p)),
+      dr(AC.ADMIN_BANK, pot("admin")), dr(AC.POTONGAN_LAIN, pot("lain")), cr(AC.PIUTANG, h.settledAmount(p)),
     ];
     add({ id: `terima:${p.id}`, date: p.date, type: "terima", ref: inv?.noFaktur || "Pembayaran", memo: "Penerimaan pembayaran piutang", lines });
   });
