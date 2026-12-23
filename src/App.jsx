@@ -1305,7 +1305,12 @@ function PharmaERP({ userEmail, onLogout }) {
           setLastSync(Date.now());
           setSyncState("ok");
         },
-        () => setSyncState("error")
+        (err) => {
+          // Data keuangan memang tidak boleh dibaca role non-Finance: itu bukan kegagalan sinkron.
+          const restricted = key === KEYS.expenses || key === KEYS.paymentsOut;
+          if (restricted && err?.code === "permission-denied") return;
+          setSyncState("error");
+        }
       )
     );
     return () => unsubs.forEach((u) => u());
