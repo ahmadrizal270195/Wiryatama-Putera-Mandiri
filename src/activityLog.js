@@ -18,7 +18,7 @@ import { db } from "./firebase";
 // =====================================================================
 
 const COL = "erp_activity_logs";
-export const ACTIVITY_FETCH_LIMIT = 500;
+export const ACTIVITY_FETCH_LIMIT = 100;
 
 let ACTOR = { email: "", name: "", role: "" };
 export function setActivityActor(a) {

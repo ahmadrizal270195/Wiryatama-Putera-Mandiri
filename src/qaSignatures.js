@@ -1,4 +1,4 @@
-import { doc, setDoc, getDoc, getDocs, onSnapshot, collection, writeBatch } from "firebase/firestore";
+import { doc, setDoc, getDoc, getDocs, onSnapshot, collection, writeBatch, query, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { addSignatureToCache, officerScopeKinds } from "./qa";
 
@@ -23,12 +23,59 @@ export function watchBackfill(onDone, onError) {
   return onSnapshot(doc(db, "erp_meta", "qaSignatures"), (snap) => onDone(!!(snap.exists() && snap.data().backfilledAt)), (e) => onError && onError(e));
 }
 
+// Tanda tangan tidak pernah diubah/dihapus (rules), jadi cukup dibaca SEKALI per perangkat lalu disimpan
+// di browser. Berikutnya hanya tanda tangan baru yang dibaca (hemat kuota baca Firestore).
+// Setiap 3 hari dibaca ulang penuh sebagai pengaman.
+const SIG_CACHE_KEY = "erp-sig-cache-v1";
+const SIG_FULL_REFRESH_MS = 3 * 24 * 3600 * 1000;
+const SIG_OVERLAP_MS = 10 * 60 * 1000; // toleransi selisih jam antar perangkat
+function readSigCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(SIG_CACHE_KEY) || "null");
+    if (c && Array.isArray(c.list) && c.fullAt && Date.now() - c.fullAt < SIG_FULL_REFRESH_MS) return c;
+  } catch { /* abaikan */ }
+  return null;
+}
+function writeSigCache(list, fullAt) {
+  try { localStorage.setItem(SIG_CACHE_KEY, JSON.stringify({ list, fullAt })); } catch { /* penuh/diblokir: tidak apa-apa */ }
+}
+const sigStamp = (list) => list.reduce((m, x) => (x.at && x.at > m ? x.at : m), "");
+
 export function subscribeSignatures(onData, onError) {
-  return onSnapshot(
-    collection(db, SIGS),
-    (qs) => { const list = []; qs.forEach((d) => list.push({ id: d.id, ...d.data() })); onData(list); },
-    (e) => { console.warn("Tanda tangan QA tidak bisa dibaca:", e?.code || e); if (onError) onError(e); }
-  );
+  let unsub = null, stopped = false;
+  const fail = (e) => { console.warn("Tanda tangan QA tidak bisa dibaca:", e?.code || e); if (onError) onError(e); };
+  (async () => {
+    try {
+      let cache = readSigCache();
+      let map = new Map();
+      let fullAt;
+      if (cache) {
+        cache.list.forEach((x) => map.set(x.id, x));
+        fullAt = cache.fullAt;
+        onData([...map.values()]);
+      } else {
+        const qs = await getDocs(collection(db, SIGS));
+        qs.forEach((d) => map.set(d.id, { id: d.id, ...d.data() }));
+        fullAt = Date.now();
+        writeSigCache([...map.values()], fullAt);
+        if (stopped) return;
+        onData([...map.values()]);
+      }
+      if (stopped) return;
+      const stamp = sigStamp([...map.values()]);
+      const since = stamp ? new Date(new Date(stamp).getTime() - SIG_OVERLAP_MS).toISOString() : "";
+      unsub = onSnapshot(
+        since ? query(collection(db, SIGS), where("at", ">", since)) : collection(db, SIGS),
+        (qs) => {
+          let changed = false;
+          qs.forEach((d) => { if (!map.has(d.id)) { map.set(d.id, { id: d.id, ...d.data() }); changed = true; } });
+          if (changed) { const list = [...map.values()]; writeSigCache(list, fullAt); onData(list); }
+        },
+        fail
+      );
+    } catch (e) { fail(e); }
+  })();
+  return () => { stopped = true; if (unsub) unsub(); };
 }
 
 // Untuk cadangan: baca semua tanda tangan / peran APJ-PJT (melempar error kalau gagal baca).

@@ -50,11 +50,12 @@ export default function ActivityLogView({ users = [], colorConfig: c }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
-  async function load() {
+  const [max, setMax] = useState(ACTIVITY_FETCH_LIMIT);
+  async function load(n = max) {
     setLoading(true);
     setError("");
     try {
-      setLogs(await fetchActivityLogs());
+      setLogs(await fetchActivityLogs(n));
     } catch (e) {
       console.error(e);
       setError("Gagal memuat log aktivitas. Pastikan Firestore Rules untuk erp_activity_logs sudah dipublish dan akun ini super admin.");
@@ -212,7 +213,10 @@ export default function ActivityLogView({ users = [], colorConfig: c }) {
       )}
 
       <div className="text-[11px] text-center mt-3" style={soft}>
-        Menampilkan {filtered.length} dari {logs.length} log terbaru (maks. {ACTIVITY_FETCH_LIMIT}).
+        Menampilkan {filtered.length} dari {logs.length} log terbaru.
+        {logs.length >= max && (
+          <button className="ml-2 underline cursor-pointer" onClick={() => { const n = max + 200; setMax(n); load(n); }}>Muat 200 lagi</button>
+        )}
       </div>
     </div>
   );
