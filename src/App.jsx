@@ -1559,7 +1559,7 @@ function PharmaERP({ userEmail, onLogout }) {
   { id: "sales", label: "Penjualan", icon: ShoppingCart, requiresFinance: false },
   { id: "finance", label: "Finance", icon: Wallet, requiresFinance: true },
   { id: "reports", label: "Laporan", icon: BarChart3, requiresFinance: false },
-  { id: "manajer", label: "Dasbor Manajer", icon: Gauge, requiresFinance: true },
+  { id: "manajer", label: "Dashboard Manager", icon: Gauge, requiresFinance: true },
   { id: "keuangan", label: "Keuangan", icon: Landmark, requiresFinance: true },
   { id: "qa", label: "APJ / PJT", icon: ClipboardCheck, requiresFinance: false },
   { id: "settings", label: "Pengaturan", icon: ShieldCheck, requiresFinance: true },

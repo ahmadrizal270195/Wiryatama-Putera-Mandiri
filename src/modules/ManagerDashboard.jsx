@@ -170,7 +170,7 @@ export default function ManagerDashboard(props) {
   return (
     <div>
       <Eyebrow>Laporan & Kontrol</Eyebrow>
-      <h2 className="text-xl font-semibold mb-4" style={{ color: COLOR.ink }}>Dasbor Manajer</h2>
+      <h2 className="text-xl font-semibold mb-4" style={{ color: COLOR.ink }}>Dashboard Manager</h2>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <Kpi label={`Penjualan (${fmtDate(from).slice(0, 6)}–${fmtDate(to).slice(0, 6)})`} value={`Rp ${short(cur.sales)}`} color={COLOR.ink} sub={delta(cur.sales, prev.sales)} big />
