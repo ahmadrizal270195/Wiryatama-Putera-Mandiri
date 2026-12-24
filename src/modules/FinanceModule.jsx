@@ -301,10 +301,10 @@ export default function FinanceView(props) {
       {subTab === "ar" && arView === "list" && (
         <div>
           <SearchBar value={arSearch} onChange={setArSearch} placeholder="Cari no. faktur, no. SO, nama pelanggan, tanggal, atau nominal..." shown={arShown.length} total={invoiceARList.length} COLOR={COLOR} />
-          <ResponsiveTable minWidth={750} colorConfig={COLOR}>
+          <ResponsiveTable minWidth={900} colorConfig={COLOR}>
             <thead>
               <tr style={{ background: COLOR.primarySoft }}>
-                {["No. Faktur", "Pelanggan", "Total", "DP + Dibayar", "Sisa Piutang", "Tanggal Faktur", "Umur (hari)", ""].map((h) => (
+                {["No. Faktur", "Pelanggan", "Rincian Tagihan", "Total", "DP + Dibayar", "Sisa Piutang", "Tanggal Faktur", "Umur (hari)", ""].map((h) => (
                   <th key={h} className="text-left px-4 py-2 font-medium text-xs uppercase tracking-wide" style={{ color: COLOR.primary }}>{h}</th>
                 ))}
               </tr>
@@ -317,29 +317,24 @@ export default function FinanceView(props) {
                   <tr key={inv.id} style={{ borderTop: `1px solid ${COLOR.border}` }}>
                     <td className="px-4 py-2.5 tabular-nums font-semibold" style={{ color: COLOR.ink }}>{inv.noFaktur}</td>
                     <td className="px-4 py-2.5" style={{ color: COLOR.ink }}>{custName}</td>
-                    <td className="px-4 py-2.5 tabular-nums" style={{ color: COLOR.inkSoft }}>{fmtIDR(total)}</td>
-                    <td className="px-4 py-2.5 tabular-nums" style={{ color: COLOR.good }}>{fmtIDR(total - sisa)}</td>
-                    <td className="px-4 py-2.5 tabular-nums font-medium whitespace-nowrap" style={{ color: COLOR.warn }}>
-                      {fmtIDR(sisa)}
+                    <td className="px-4 py-2.5 tabular-nums text-[11px] whitespace-nowrap" style={{ color: COLOR.inkSoft }}>
                       {(() => {
                         const b = computeBill(inv);
-                        const f = b.total > 0 ? sisa / b.total : 0; // rincian sisa dibagi sesuai komposisi tagihan
-                        const rows = [["DPP", b.dpp * f], ["PPN", b.ppn * f], ["Ongkir", b.ongkir * f], ["Potongan", -b.fee * f]].filter(([, v]) => Math.abs(v) >= 1);
-                        return rows.length > 1 ? (
-                          <div className="text-[11px] font-normal mt-0.5" style={{ color: COLOR.inkSoft }}>
-                            {rows.map(([l, v]) => <div key={l}>{l} {v < 0 ? "−" : ""}{fmtIDR(Math.abs(v))}</div>)}
-                          </div>
-                        ) : null;
+                        const rows = [["DPP", b.dpp], ["PPN", b.ppn], ["Ongkir", b.ongkir], ["Potongan", -b.fee]].filter(([l, v], i) => (i === 0 ? true : Math.abs(v) >= 1));
+                        return rows.map(([l, v]) => <div key={l} className="flex justify-between gap-3"><span>{l}</span><span>{v < 0 ? "−" : ""}{fmtIDR(Math.abs(v))}</span></div>);
                       })()}
                     </td>
+                    <td className="px-4 py-2.5 tabular-nums" style={{ color: COLOR.inkSoft }}>{fmtIDR(total)}</td>
+                    <td className="px-4 py-2.5 tabular-nums" style={{ color: COLOR.good }}>{fmtIDR(total - sisa)}</td>
+                    <td className="px-4 py-2.5 tabular-nums font-medium" style={{ color: COLOR.warn }}>{fmtIDR(sisa)}</td>
                     <td className="px-4 py-2.5 tabular-nums text-xs" style={{ color: COLOR.inkSoft }}>{fmtDate(inv.date)}</td>
                     <td className="px-4 py-2.5 tabular-nums text-xs font-medium" style={{ color: umurHari(inv.date) > 30 ? COLOR.danger : COLOR.inkSoft }}>{umurHari(inv.date)} hari</td>
                     <td className="px-4 py-2.5 text-right"><button onClick={() => openPay("invoice", inv)} className="text-xs font-semibold cursor-pointer" style={{ color: COLOR.accent }}>Catat Pembayaran</button></td>
                   </tr>
                 );
               })}
-              {invoiceARList.length === 0 && <tr><td colSpan={8} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada piutang tersisa — semua Faktur Penjualan sudah lunas.</td></tr>}
-              {invoiceARList.length > 0 && arShown.length === 0 && <tr><td colSpan={8} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada piutang yang cocok dengan "{arSearch}".</td></tr>}
+              {invoiceARList.length === 0 && <tr><td colSpan={9} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada piutang tersisa — semua Faktur Penjualan sudah lunas.</td></tr>}
+              {invoiceARList.length > 0 && arShown.length === 0 && <tr><td colSpan={9} className="text-center py-8 text-sm" style={{ color: COLOR.inkSoft }}>Tidak ada piutang yang cocok dengan "{arSearch}".</td></tr>}
             </tbody>
           </ResponsiveTable>
 
