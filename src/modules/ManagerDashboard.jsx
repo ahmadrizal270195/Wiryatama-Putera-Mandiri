@@ -143,17 +143,20 @@ export default function ManagerDashboard(props) {
     const noCust = (invoices || []).filter((i) => !custOf(i));
     const over = (invoices || []).filter((i) => invoiceSisa(i) < 0);
     const noAcc = (paymentsIn || []).filter((p) => p.type !== "DP" && !p.accountId && p.method !== "Tunai");
+    const bRow = (b) => ({ a: `${pname(b.productId)} · batch ${b.batchNo || "-"}`, b: `${num(b.qty)} unit · ED ${b.expiryDate ? fmtDate(b.expiryDate) : "-"} · ${b.sourceType === "opname_awal" ? "Opname awal" : "Pembelian"}` });
+    const iRow = (i) => ({ a: `${i.noFaktur || i.id}`, b: `${i.date ? fmtDate(i.date) : "tanpa tanggal"} · ${custName(i)}` });
     return [
-      { t: "Biaya operasional berkategori \"Lainnya\"", n: lain.length, hint: "Pindahkan ke kategori yang sesuai lewat tombol Edit agar Laba Rugi lebih rinci." },
-      { t: "Faktur penjualan tanpa tanggal", n: noDate.length, hint: "Faktur tanpa tanggal tidak masuk jurnal." },
-      { t: "Faktur tanpa pelanggan", n: noCust.length, hint: "Lengkapi data pelanggan di faktur." },
-      { t: "Faktur dengan sisa tagihan minus (kelebihan bayar)", n: over.length, hint: "Cek apakah ada pembayaran ganda." },
-      { t: "Batch stok tanpa tanggal kedaluwarsa", n: noExp.length, hint: "Batch tanpa ED tidak bisa diurutkan FEFO dengan benar." },
-      { t: "Batch stok tanpa nomor batch", n: noBatchNo.length, hint: "Penting untuk penelusuran CDOB." },
-      { t: "Batch stok tanpa harga pokok", n: noCost.length, hint: "HPP dan nilai persediaan jadi nol untuk batch ini." },
-      { t: "Pembayaran non-tunai tanpa rekening tujuan dipilih", n: noAcc.length, hint: "Masuk otomatis ke rekening sesuai jenis pajak; tidak masalah jika memang sesuai." },
+      { t: "Biaya operasional berkategori \"Lainnya\"", n: lain.length, hint: "Pindahkan ke kategori yang sesuai lewat tombol Edit agar Laba Rugi lebih rinci.", where: "Keuangan > Biaya Operasional", rows: lain.map((e) => ({ a: `${e.date ? fmtDate(e.date) : "-"} · ${fmtIDR(num(e.amount))}`, b: e.description || e.note || e.name || "-" })) },
+      { t: "Faktur penjualan tanpa tanggal", n: noDate.length, hint: "Faktur tanpa tanggal tidak masuk jurnal.", where: "Penjualan > Faktur", rows: noDate.map(iRow) },
+      { t: "Faktur tanpa pelanggan", n: noCust.length, hint: "Lengkapi data pelanggan di faktur.", where: "Penjualan > Faktur", rows: noCust.map(iRow) },
+      { t: "Faktur dengan sisa tagihan minus (kelebihan bayar)", n: over.length, hint: "Cek apakah ada pembayaran ganda.", where: "Keuangan > Riwayat Pembayaran", rows: over.map((i) => ({ ...iRow(i), b: `${iRow(i).b} · kelebihan ${fmtIDR(-invoiceSisa(i))}` })) },
+      { t: "Batch stok tanpa tanggal kedaluwarsa", n: noExp.length, hint: "Batch tanpa ED tidak bisa diurutkan FEFO dengan benar.", where: "Stok & Batch", rows: noExp.map(bRow) },
+      { t: "Batch stok tanpa nomor batch", n: noBatchNo.length, hint: "Penting untuk penelusuran CDOB.", where: "Stok & Batch", rows: noBatchNo.map(bRow) },
+      { t: "Batch stok tanpa harga pokok", n: noCost.length, hint: "HPP dan nilai persediaan jadi nol untuk batch ini. Isi lewat ikon pensil (Edit) di batch tersebut pada menu Stok & Batch.", where: "Stok & Batch > ikon pensil di batch", rows: noCost.map(bRow) },
+      { t: "Pembayaran non-tunai tanpa rekening tujuan dipilih", n: noAcc.length, hint: "Masuk otomatis ke rekening sesuai jenis pajak; tidak masalah jika memang sesuai.", where: "Keuangan > Riwayat Pembayaran", rows: noAcc.map((p) => ({ a: `${p.date ? fmtDate(p.date) : "-"} · ${fmtIDR(num(p.amount))}`, b: `${invById.get(p.invoiceId)?.noFaktur || "-"} · ${p.method || "-"}` })) },
     ];
   }, [expenses, invoices, paymentsIn, batches, products, sos]);
+  const [openCheck, setOpenCheck] = useState("");
   const issueCount = checks.filter((c) => c.n > 0 && !c.t.startsWith("Pembayaran non-tunai")).length;
 
   const TABS = [["ringkasan", "Ringkasan"], ["piutang", "Piutang"], ["pembayaran", "Pembayaran"], ["stok", "Stok & Kedaluwarsa"], ["data", `Kualitas Data${issueCount ? ` (${issueCount})` : ""}`]];
@@ -363,13 +366,30 @@ export default function ManagerDashboard(props) {
           <div className="text-sm font-semibold mb-1" style={{ color: COLOR.ink }}>Kualitas data</div>
           <p className="text-[11px] mb-3" style={{ color: COLOR.inkSoft }}>Pemeriksaan otomatis atas seluruh data, tidak terpengaruh filter di atas.</p>
           {checks.map((c) => (
-            <div key={c.t} className="flex items-start justify-between gap-3 py-2 border-t" style={{ borderColor: COLOR.border }}>
+            <React.Fragment key={c.t}>
+            <div className="flex items-start justify-between gap-3 py-2 border-t" style={{ borderColor: COLOR.border }}>
               <div className="min-w-0">
                 <div className="text-sm" style={{ color: COLOR.ink }}>{c.t}</div>
                 {c.n > 0 && <div className="text-[11px]" style={{ color: COLOR.inkSoft }}>{c.hint}</div>}
               </div>
-              {c.n === 0 ? <Badge tone="good" colorConfig={COLOR}>aman</Badge> : <Badge tone="warn" colorConfig={COLOR}>{c.n} data</Badge>}
+              {c.n === 0 ? <Badge tone="good" colorConfig={COLOR}>aman</Badge> : (
+                <button onClick={() => setOpenCheck(openCheck === c.t ? "" : c.t)} className="cursor-pointer shrink-0" aria-expanded={openCheck === c.t} title="Klik untuk lihat daftar">
+                  <Badge tone="warn" colorConfig={COLOR}>{c.n} data {openCheck === c.t ? "▴" : "▾"}</Badge>
+                </button>
+              )}
             </div>
+            {openCheck === c.t && c.n > 0 && (
+              <div className="mb-2 ml-2 pl-3 border-l-2" style={{ borderColor: COLOR.border }}>
+                <div className="text-[11px] mb-1" style={{ color: COLOR.inkSoft }}>Perbaiki di: <b>{c.where}</b></div>
+                {c.rows.slice(0, 50).map((r, k) => (
+                  <div key={k} className="flex justify-between gap-3 text-xs py-1 border-t" style={{ borderColor: COLOR.border, color: COLOR.ink }}>
+                    <span className="min-w-0">{r.a}</span><span className="text-right" style={{ color: COLOR.inkSoft }}>{r.b}</span>
+                  </div>
+                ))}
+                {c.rows.length > 50 && <div className="text-[11px] pt-1" style={{ color: COLOR.inkSoft }}>…dan {c.rows.length - 50} lainnya</div>}
+              </div>
+            )}
+            </React.Fragment>
           ))}
         </Card>
       )}

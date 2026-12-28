@@ -32,8 +32,10 @@ export default function StockView(props) {
   const [editQty, setEditQty] = useState("");
   const [adjustReason, setAdjustReason] = useState("");
 
+  const [editCost, setEditCost] = useState("");
   function openEditBatch(batch) {
     setEditBatchModal(batch);
+    setEditCost("");
     setEditQty(batch.qty);
     setAdjustReason("");
   }
@@ -48,11 +50,17 @@ export default function StockView(props) {
       return notify("Alasan penyesuaian stok wajib diisi untuk audit log!", "danger");
     }
 
+    // Harga pokok hanya boleh diisi kalau batch ini belum punya (0), dan tercatat di costLog
+    const costMissing = !(Number(editBatchModal.costPrice) > 0);
+    const newCost = costMissing ? Number(editCost) || 0 : 0;
+    if (costMissing && editCost !== "" && newCost <= 0) return notify("Harga pokok harus lebih dari 0", "danger");
+
     const updatedBatches = (batches || []).map((b) =>
       b.id === editBatchModal.id 
         ? { 
             ...b, 
             qty: newQty,
+            ...(newCost > 0 ? { costPrice: newCost, costLog: [...(b.costLog || []), { id: uid(), date: todayISO(), from: Number(b.costPrice) || 0, to: newCost, reason: adjustReason.trim() }] } : {}),
             adjustLog: [...(b.adjustLog || []), { id: uid(), date: todayISO(), delta: newQty - (Number(b.qty) || 0), reason: adjustReason.trim() }],
             lastAdjustedAt: todayISO(),
             lastAdjustedReason: adjustReason.trim()
@@ -437,6 +445,13 @@ export default function StockView(props) {
               colorConfig={colorConfig}
             />
           </Field>
+
+          {!(Number(editBatchModal.costPrice) > 0) && (
+            <Field label="Harga pokok per unit (Rp) — batch ini belum punya harga pokok" colorConfig={colorConfig}>
+              <TextInput type="number" value={editCost} onChange={(e) => setEditCost(e.target.value)} placeholder="Isi sesuai harga beli per unit (tanpa PPN)" colorConfig={colorConfig} />
+              <div className="text-[11px] mt-1" style={{ color: colorConfig?.inkSoft }}>Setelah diisi, HPP dan nilai persediaan batch ini ikut dihitung. Harga pokok yang sudah terisi tidak bisa diubah dari sini.</div>
+            </Field>
+          )}
 
           <Field label="Alasan Penyesuaian Stok (Wajib)" colorConfig={colorConfig}>
             <TextInput
