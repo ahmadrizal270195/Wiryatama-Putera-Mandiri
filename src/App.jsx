@@ -43,7 +43,7 @@ import { settledAmount, potonganOf, potonganLabel } from "./paymentDeductions";
 import { myClasses, setOfficersCache, setSignaturesCache, signatureMode, isCleared } from "./qa";
 import { subscribeSignatures, subscribeRoles, syncRoles, backfillLegacySignatures, watchBackfill, loadSignaturesForBackup, loadRolesForBackup } from "./qaSignatures";
 import { computeBill, itemLineTotal, sisaTagihan } from "./billing";
-import { invoiceSoIds, invoiceHasSO } from "./invoiceLinks";
+import { invoiceSoIds, invoiceHasSO, soIsSplit } from "./invoiceLinks";
 import { saveListsAtomic } from "./storage";
 import { setAtomicCommitter, currentAtomicScope, queueAtomic } from "./atomicScope";
 import { setPaymentSettings, PAYMENT_GROUPS } from "./print";
@@ -504,7 +504,7 @@ function computeInvoiceProfit(inv, { batches, deliveryNotes, returns, costOf, in
 
   // SO yang dipecah jadi beberapa faktur: HPP tiap faktur = qty faktur x rata-rata modal SO itu.
   // SO yang cuma punya 1 faktur: HPP = seluruh barang yang diterima (sama seperti sebelumnya).
-  const isShared = (sid) => (invoices || []).filter((i) => invoiceSoIds(i).includes(sid)).length > 1;
+  const isShared = (sid) => soIsSplit(invoices, sid) || (invoices || []).filter((i) => invoiceSoIds(i).includes(sid)).length > 1;
   const itemSo = (it) => it.soId || inv.soId;
   const avgOf = (cp) => (cp && cp.qty > 0 ? cp.cost / cp.qty : 0);
   let invCogs = 0;

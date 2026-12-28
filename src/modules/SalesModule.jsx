@@ -1272,6 +1272,8 @@ function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryN
   const [splitNo, setSplitNo] = useState("");
   const [splitNoTouched, setSplitNoTouched] = useState(false);
   const [splitOngkir, setSplitOngkir] = useState("");
+  // Gabung beberapa SO (boleh ambil sebagian qty tiap SO)
+  const [combine, setCombine] = useState(null);      // { list, rows:[{so, split, items:[row]}], qty:{"soId|idx": "n"}, no, noTouched, ongkir }
   const [invSearch, setInvSearch] = useState("");
   // Filter bulan: "paid" = bulan faktur itu LUNAS (tanggal bayar terakhir), "date" = bulan tanggal faktur
   const [invMonth, setInvMonth] = useState("");
@@ -1567,52 +1569,71 @@ function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryN
       .filter((it) => it.qty > 0);
   }
 
-  // GABUNG BEBERAPA SO JADI 1 FAKTUR (pelanggan & PPN harus sama)
-  async function createCombinedInvoice() {
+  // GABUNG BEBERAPA SO JADI 1 FAKTUR (pelanggan & PPN harus sama).
+  // Tahap 1: cek syarat lalu buka jendela qty. Tiap SO boleh diambil sebagian; sisanya tetap di SO-nya.
+  function createCombinedInvoice() {
     const list = eligibleSOs.filter((so) => pickSO.has(so.id));
     if (list.length < 2) return notify("Pilih minimal 2 SO untuk digabung", "danger");
     if (new Set(list.map((so) => so.customerId)).size > 1) return notify("SO yang digabung harus dari pelanggan yang sama", "danger");
     if (new Set(list.map((so) => so.taxType || "none")).size > 1) return notify("SO yang digabung harus punya jenis PPN yang sama", "danger");
-    // SO yang sudah sebagian difaktur (dipecah) ikut digabung, tapi yang masuk cuma SISA barangnya.
-    // Potongan Rp-nya juga cuma sisa yang belum dipakai faktur sebelumnya.
-    const perSO = list.map((so) => {
+    const rows = list.map((so) => {
       const split = soIsSplit(invoices, so.id);
       const items = split ? remainingSOItems(so, deliveryNotes, invoices) : soInvoiceItems(so);
-      return { so, split, items, deductions: split ? partialDeductions(so, items) : normalizeDeductions(so) };
+      return { so, split, items };
     });
-    const empty = perSO.filter((x) => x.items.length === 0);
+    const empty = rows.filter((x) => x.items.length === 0);
     if (empty.length) return notify(`SO ${empty.map((x) => x.so.soNumber).join(", ")} nggak punya sisa barang buat difakturkan`, "danger");
-    const anySplit = perSO.some((x) => x.split);
-    const merged = mergeDeductions(perSO.map((x) => ({ deductions: x.deductions })));
-    if (!merged.ok) return notify("Potongan persen (diskon/fee %) di SO-SO ini beda, jadi nggak bisa digabung otomatis. Samakan dulu potongannya atau buat faktur terpisah.", "danger");
+    const qty = {};
+    rows.forEach((r) => r.items.forEach((it, i) => { qty[`${r.so.id}|${i}`] = String(it.qty); }));
+    setCombine({ list, rows, qty, no: "", noTouched: false, ongkir: "" });
+  }
 
-    const invItems = perSO.flatMap((x) => x.items);
-    if (invItems.length === 0) return notify("Tidak ada barang yang diterima untuk difakturkan", "danger");
+  // Item yang dipilih per SO sesuai qty di jendela (dibatasi 0..sisa)
+  const combineChosen = combine ? combine.rows.map((r) => ({
+    ...r,
+    chosen: r.items.map((it, i) => ({ ...it, qty: Math.max(0, Math.min(it.qty, Number(combine.qty[`${r.so.id}|${i}`]) || 0)) })).filter((it) => it.qty > 0),
+  })) : [];
+  const combinePartial = (r) => r.split || r.chosen.reduce((n, it) => n + it.qty, 0) < r.items.reduce((n, it) => n + it.qty, 0);
+  const combineDeductions = (r) => (combinePartial(r) ? partialDeductions(r.so, r.chosen) : normalizeDeductions(r.so));
+  const combineUsed = combineChosen.filter((r) => r.chosen.length > 0);
+  const combineMerged = combine && combineUsed.length ? mergeDeductions(combineUsed.map((r) => ({ deductions: combineDeductions(r) }))) : null;
+  const combineItems = combineUsed.flatMap((r) => r.chosen);
+  const combineDoc = combine && combineItems.length && combineMerged?.ok ? {
+    items: combineItems, taxType: combine.list[0].taxType || "none", deductions: combineMerged.deductions, ongkir: Number(combine.ongkir) || 0,
+  } : null;
+  const combineTotal = combineDoc ? computeBill(combineDoc).total : 0;
+  const combineSuggestNo = (() => {
+    if (!combine || combineItems.length === 0) return "";
+    const g = golonganOfItems(combineItems, products);
+    return nextDocNumber((invoices || []).map((x) => x.noFaktur), docCode("INV", g.mixed ? golonganCodeString(g) : g.code));
+  })();
+  const combineNoShown = combine?.noTouched ? combine.no : combineSuggestNo;
 
-    const g = golonganOfItems(invItems, products);
-    const gol = g.mixed ? golonganCodeString(g) : g.code;
-    const nextNo = nextDocNumber((invoices || []).map((x) => x.noFaktur), docCode("INV", gol));
-    const soNos = list.map((so) => so.soNumber).join(", ");
-
-    const inputFaktur = prompt(`Gabung ${list.length} SO jadi 1 faktur:\n${soNos}${anySplit ? "\n(SO yang sudah sebagian difaktur: yang masuk cuma sisanya)" : ""}\n\nNomor Faktur Penjualan / Pajak:`, nextNo);
-    if (!inputFaktur) return;
-    if (isNumberTaken(invoices, "noFaktur", inputFaktur)) return notify(`Nomor Faktur ${inputFaktur.trim()} sudah dipakai faktur lain. Faktur nggak dibuat, coba lagi dengan nomor lain.`, "danger");
-    const inputOngkir = prompt("Biaya ongkir tambahan ke customer (Rp, kosongkan/0 jika tidak ada):", "0");
-    const ongkirVal = Number(inputOngkir) || 0;
-
-    const first = list[0];
+  // Tahap 2: simpan faktur gabungan
+  async function saveCombinedInvoice() {
+    if (!combine) return;
+    if (combineItems.length === 0) return notify("Isi qty minimal 1 item", "danger");
+    if (!combineMerged?.ok) return notify("Potongan persen (diskon/fee %) di SO-SO ini beda, jadi nggak bisa digabung otomatis. Samakan dulu potongannya atau buat faktur terpisah.", "danger");
+    const no = (combineNoShown || "").trim();
+    if (!no) return notify("Nomor faktur wajib diisi", "danger");
+    if (isNumberTaken(invoices, "noFaktur", no)) return notify(`Nomor Faktur ${no} sudah dipakai faktur lain. Faktur nggak dibuat, coba lagi dengan nomor lain.`, "danger");
+    const first = combineUsed[0].so;
+    if (!okWithLimit(first.customerId, combineTotal)) return;
+    const anySplit = combineUsed.some(combinePartial);
     const doc = {
-      id: uid(), noFaktur: inputFaktur.trim(),
-      soId: first.id, soIds: list.map((so) => so.id),
+      id: uid(), noFaktur: no,
+      soId: first.id, soIds: combineUsed.map((r) => r.so.id),
       customerId: first.customerId, date: todayISO(), taxType: first.taxType || "none",
-      ...legacyDiscountFields(merged.deductions, itemsSubtotal(invItems)), deductions: merged.deductions,
-      ongkir: ongkirVal, items: invItems,
+      ...legacyDiscountFields(combineMerged.deductions, itemsSubtotal(combineItems)), deductions: combineMerged.deductions,
+      ongkir: Number(combine.ongkir) || 0, items: combineItems,
       ...(anySplit ? { splitFromSO: true } : {}),
     };
-    if (!okWithLimit(first.customerId, computeBill(doc).total)) return;
     await saveInvoices([...(invoices || []), doc]);
+    const soNos = combineUsed.map((r) => r.so.soNumber).join(", ");
+    const leftovers = combineUsed.filter(combinePartial).filter((r) => remainingSOItems(r.so, deliveryNotes, [...(invoices || []), doc]).length > 0).map((r) => r.so.soNumber);
     setPickSO(new Set());
-    notify(`${inputFaktur.trim()} dibuat dari ${list.length} SO (${soNos})`);
+    setCombine(null);
+    notify(`${no} dibuat dari ${combineUsed.length} SO (${soNos})${leftovers.length ? ` · sisa barang ${leftovers.join(", ")} masih bisa difakturkan` : ""}`);
   }
 
   function openSplit(so) {
@@ -1792,6 +1813,67 @@ function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryN
             })}
           </div>
         </Card>
+      )}
+
+      {combine && (
+        <Modal title={`Gabung ${combine.list.length} SO jadi 1 Faktur`} onClose={() => setCombine(null)} wide colorConfig={colorConfig}>
+          <p className="text-xs mb-3" style={{ color: colorConfig?.inkSoft }}>
+            Qty bawaan = semua barang yang diterima. Turunkan qty kalau hanya sebagian yang mau masuk faktur ini; sisanya tetap di SO-nya dan bisa difakturkan lagi nanti. Isi 0 untuk tidak mengambil item itu.
+            Pelanggan: <b>{findName(customers, combine.list[0].customerId)}</b>
+          </p>
+          {combineChosen.map((r) => (
+            <div key={r.so.id} className="mb-3">
+              <div className="text-xs font-semibold mb-1" style={{ color: colorConfig?.ink }}>
+                {r.so.soNumber} {r.split && <span className="font-normal" style={{ color: colorConfig?.inkSoft }}>· sisa dari faktur sebelumnya</span>}
+                {combinePartial(r) && r.chosen.length > 0 && !r.split && <span className="font-normal" style={{ color: colorConfig?.warn }}> · diambil sebagian</span>}
+              </div>
+              <div className="border rounded-lg overflow-x-auto" style={{ borderColor: colorConfig?.border }}>
+                <table className="w-full text-sm">
+                  <thead><tr style={{ background: colorConfig?.primarySoft }}>
+                    {["Produk", "Tersedia", "Qty faktur ini", "Harga", "Subtotal"].map((h) => <th key={h} className="text-left px-3 py-2 text-xs uppercase whitespace-nowrap" style={{ color: colorConfig?.primary }}>{h}</th>)}
+                  </tr></thead>
+                  <tbody>
+                    {r.items.map((it, i) => {
+                      const p = (products || []).find((x) => x.id === it.productId);
+                      const q = Math.max(0, Math.min(it.qty, Number(combine.qty[`${r.so.id}|${i}`]) || 0));
+                      const disc = getItemDiscountAmount(q, it.unitPrice, it.discountType, it.discountPercent);
+                      return (
+                        <tr key={i} style={{ borderTop: `1px solid ${colorConfig?.border}` }}>
+                          <td className="px-3 py-2" style={{ color: colorConfig?.ink }}>{p?.name || "-"}</td>
+                          <td className="px-3 py-2 tabular-nums text-xs whitespace-nowrap" style={{ color: colorConfig?.inkSoft }}>{it.qty} {p?.unit || ""}</td>
+                          <td className="px-3 py-2 w-32">
+                            <TextInput type="number" min={0} max={it.qty} value={combine.qty[`${r.so.id}|${i}`] ?? ""} onChange={(e) => { const v = e.target.value; setCombine((c) => ({ ...c, qty: { ...c.qty, [`${r.so.id}|${i}`]: v } })); }} colorConfig={colorConfig} />
+                          </td>
+                          <td className="px-3 py-2 tabular-nums text-xs whitespace-nowrap" style={{ color: colorConfig?.inkSoft }}>{fmtIDR(it.unitPrice)}</td>
+                          <td className="px-3 py-2 tabular-nums font-semibold whitespace-nowrap" style={{ color: colorConfig?.ink }}>{fmtIDR(Math.max(0, q * (Number(it.unitPrice) || 0) - disc))}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-2 mb-3">
+            <Button variant="ghost" onClick={() => setCombine((c) => ({ ...c, qty: Object.fromEntries(c.rows.flatMap((r) => r.items.map((it, i) => [`${r.so.id}|${i}`, String(it.qty)]))) }))} colorConfig={colorConfig}>Isi semua</Button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
+            <Field label="Nomor Faktur Penjualan / Pajak" colorConfig={colorConfig}>
+              <TextInput value={combineNoShown} onChange={(e) => { const v = e.target.value; setCombine((c) => ({ ...c, noTouched: true, no: v })); }} colorConfig={colorConfig} />
+            </Field>
+            <Field label="Ongkir tambahan ke customer (Rp, opsional)" colorConfig={colorConfig}>
+              <TextInput type="number" value={combine.ongkir} onChange={(e) => { const v = e.target.value; setCombine((c) => ({ ...c, ongkir: v })); }} colorConfig={colorConfig} />
+            </Field>
+          </div>
+          {combineMerged && !combineMerged.ok && (
+            <div className="text-xs mb-2" style={{ color: colorConfig?.danger }}>Potongan persen (diskon/fee %) di SO-SO yang dipilih beda, jadi belum bisa digabung. Kosongkan salah satu SO atau samakan potongannya.</div>
+          )}
+          <div className="flex items-center justify-between text-sm mb-3 p-2 rounded-lg" style={{ background: colorConfig?.primarySoft || "#ECFDF5" }}>
+            <span style={{ color: colorConfig?.ink }}>Total faktur ({combineUsed.length} SO, termasuk PPN & potongan)</span>
+            <span className="tabular-nums font-bold" style={{ color: colorConfig?.ink }}>{fmtIDR(combineTotal)}</span>
+          </div>
+          <Button onClick={saveCombinedInvoice} disabled={combineItems.length === 0} className="w-full justify-center" colorConfig={colorConfig}>Simpan Faktur Gabungan</Button>
+        </Modal>
       )}
 
       {splitSO && (
