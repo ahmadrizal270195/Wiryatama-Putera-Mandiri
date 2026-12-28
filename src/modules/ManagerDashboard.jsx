@@ -28,7 +28,7 @@ const short = (v) => {
 
 export default function ManagerDashboard(props) {
   const { invoices, paymentsIn, pInvoices, expenses, customers, sos, batches, products, invoiceTotal, invoiceSisa, invoiceReturnedAmount,
-    pInvoiceTotal, findName, todayISO, fmtDate, fmtIDR, COLOR, settledAmount, stockByProduct } = props;
+    pInvoiceTotal, findName, todayISO, fmtDate, fmtIDR, COLOR, settledAmount, stockByProduct, pos, pReceipts, suppliers, onNavigate } = props;
 
   const today = todayISO();
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
@@ -143,17 +143,26 @@ export default function ManagerDashboard(props) {
     const noCust = (invoices || []).filter((i) => !custOf(i));
     const over = (invoices || []).filter((i) => invoiceSisa(i) < 0);
     const noAcc = (paymentsIn || []).filter((p) => p.type !== "DP" && !p.accountId && p.method !== "Tunai");
-    const bRow = (b) => ({ a: `${pname(b.productId)} · batch ${b.batchNo || "-"}`, b: `${num(b.qty)} unit · ED ${b.expiryDate ? fmtDate(b.expiryDate) : "-"} · ${b.sourceType === "opname_awal" ? "Opname awal" : "Pembelian"}` });
+    // Jejak asal batch: PO, BPB (penerimaan), faktur pembelian, supplier
+    const srcOf = (b) => {
+      if (b.sourceType === "opname_awal") return "Opname awal (tanpa dokumen pembelian)";
+      const po = (pos || []).find((x) => x.id === b.poId);
+      const bpb = (pReceipts || []).find((x) => x.id === b.qaDocId);
+      const fb = (pInvoices || []).find((x) => x.id === b.qaDocId) || (b.poId ? (pInvoices || []).find((x) => x.poId === b.poId) : null);
+      const sup = findName(suppliers, b.supplierId);
+      return [po && `PO ${po.poNumber}`, bpb && `BPB ${bpb.noBPB}`, fb && `Faktur beli ${fb.noFaktur}`, sup && `Supplier ${sup}`].filter(Boolean).join(" · ") || "Pembelian (dokumen tidak ditemukan)";
+    };
+    const bRow = (b) => ({ a: `${pname(b.productId)} · batch ${b.batchNo || "-"}`, b: `${num(b.qty)} unit · ED ${b.expiryDate ? fmtDate(b.expiryDate) : "-"}`, c: `Asal: ${srcOf(b)}${b.receivedDate ? ` · diterima ${fmtDate(b.receivedDate)}` : ""}` });
     const iRow = (i) => ({ a: `${i.noFaktur || i.id}`, b: `${i.date ? fmtDate(i.date) : "tanpa tanggal"} · ${custName(i)}` });
     return [
-      { t: "Biaya operasional berkategori \"Lainnya\"", n: lain.length, hint: "Pindahkan ke kategori yang sesuai lewat tombol Edit agar Laba Rugi lebih rinci.", where: "Keuangan > Biaya Operasional", rows: lain.map((e) => ({ a: `${e.date ? fmtDate(e.date) : "-"} · ${fmtIDR(num(e.amount))}`, b: e.description || e.note || e.name || "-" })) },
-      { t: "Faktur penjualan tanpa tanggal", n: noDate.length, hint: "Faktur tanpa tanggal tidak masuk jurnal.", where: "Penjualan > Faktur", rows: noDate.map(iRow) },
-      { t: "Faktur tanpa pelanggan", n: noCust.length, hint: "Lengkapi data pelanggan di faktur.", where: "Penjualan > Faktur", rows: noCust.map(iRow) },
-      { t: "Faktur dengan sisa tagihan minus (kelebihan bayar)", n: over.length, hint: "Cek apakah ada pembayaran ganda.", where: "Keuangan > Riwayat Pembayaran", rows: over.map((i) => ({ ...iRow(i), b: `${iRow(i).b} · kelebihan ${fmtIDR(-invoiceSisa(i))}` })) },
-      { t: "Batch stok tanpa tanggal kedaluwarsa", n: noExp.length, hint: "Batch tanpa ED tidak bisa diurutkan FEFO dengan benar.", where: "Stok & Batch", rows: noExp.map(bRow) },
-      { t: "Batch stok tanpa nomor batch", n: noBatchNo.length, hint: "Penting untuk penelusuran CDOB.", where: "Stok & Batch", rows: noBatchNo.map(bRow) },
-      { t: "Batch stok tanpa harga pokok", n: noCost.length, hint: "HPP dan nilai persediaan jadi nol untuk batch ini. Isi lewat ikon pensil (Edit) di batch tersebut pada menu Stok & Batch.", where: "Stok & Batch > ikon pensil di batch", rows: noCost.map(bRow) },
-      { t: "Pembayaran non-tunai tanpa rekening tujuan dipilih", n: noAcc.length, hint: "Masuk otomatis ke rekening sesuai jenis pajak; tidak masalah jika memang sesuai.", where: "Keuangan > Riwayat Pembayaran", rows: noAcc.map((p) => ({ a: `${p.date ? fmtDate(p.date) : "-"} · ${fmtIDR(num(p.amount))}`, b: `${invById.get(p.invoiceId)?.noFaktur || "-"} · ${p.method || "-"}` })) },
+      { t: "Biaya operasional berkategori \"Lainnya\"", n: lain.length, hint: "Pindahkan ke kategori yang sesuai lewat tombol Edit agar Laba Rugi lebih rinci.", where: "Keuangan > Biaya Operasional", go: "finance", rows: lain.map((e) => ({ a: `${e.date ? fmtDate(e.date) : "-"} · ${fmtIDR(num(e.amount))}`, b: e.description || e.note || e.name || "-" })) },
+      { t: "Faktur penjualan tanpa tanggal", n: noDate.length, hint: "Faktur tanpa tanggal tidak masuk jurnal.", where: "Penjualan > Faktur", go: "sales", rows: noDate.map(iRow) },
+      { t: "Faktur tanpa pelanggan", n: noCust.length, hint: "Lengkapi data pelanggan di faktur.", where: "Penjualan > Faktur", go: "sales", rows: noCust.map(iRow) },
+      { t: "Faktur dengan sisa tagihan minus (kelebihan bayar)", n: over.length, hint: "Cek apakah ada pembayaran ganda.", where: "Keuangan > Riwayat Pembayaran", go: "keuangan", rows: over.map((i) => ({ ...iRow(i), b: `${iRow(i).b} · kelebihan ${fmtIDR(-invoiceSisa(i))}` })) },
+      { t: "Batch stok tanpa tanggal kedaluwarsa", n: noExp.length, hint: "Batch tanpa ED tidak bisa diurutkan FEFO dengan benar.", where: "Stok & Batch", go: "stock", rows: noExp.map(bRow) },
+      { t: "Batch stok tanpa nomor batch", n: noBatchNo.length, hint: "Penting untuk penelusuran CDOB.", where: "Stok & Batch", go: "stock", rows: noBatchNo.map(bRow) },
+      { t: "Batch stok tanpa harga pokok", n: noCost.length, hint: "HPP dan nilai persediaan jadi nol untuk batch ini. Isi lewat ikon pensil (Edit) di batch tersebut pada menu Stok & Batch.", where: "Stok & Batch > ikon pensil di batch", go: "stock", goAlt: ["purchases", "Pembelian (cek harga di PO/faktur)"], rows: noCost.map(bRow) },
+      { t: "Pembayaran non-tunai tanpa rekening tujuan dipilih", n: noAcc.length, hint: "Masuk otomatis ke rekening sesuai jenis pajak; tidak masalah jika memang sesuai.", where: "Keuangan > Riwayat Pembayaran", go: "keuangan", rows: noAcc.map((p) => ({ a: `${p.date ? fmtDate(p.date) : "-"} · ${fmtIDR(num(p.amount))}`, b: `${invById.get(p.invoiceId)?.noFaktur || "-"} · ${p.method || "-"}` })) },
     ];
   }, [expenses, invoices, paymentsIn, batches, products, sos]);
   const [openCheck, setOpenCheck] = useState("");
@@ -380,10 +389,15 @@ export default function ManagerDashboard(props) {
             </div>
             {openCheck === c.t && c.n > 0 && (
               <div className="mb-2 ml-2 pl-3 border-l-2" style={{ borderColor: COLOR.border }}>
-                <div className="text-[11px] mb-1" style={{ color: COLOR.inkSoft }}>Perbaiki di: <b>{c.where}</b></div>
+                <div className="text-[11px] mb-1 flex flex-wrap items-center gap-x-3 gap-y-1" style={{ color: COLOR.inkSoft }}>
+                  <span>Perbaiki di: <b>{c.where}</b></span>
+                  {onNavigate && c.go && <button className="underline cursor-pointer" style={{ color: COLOR.accent }} onClick={() => onNavigate(c.go)}>Buka menunya →</button>}
+                  {onNavigate && c.goAlt && <button className="underline cursor-pointer" style={{ color: COLOR.accent }} onClick={() => onNavigate(c.goAlt[0])}>{c.goAlt[1]} →</button>}
+                </div>
                 {c.rows.slice(0, 50).map((r, k) => (
-                  <div key={k} className="flex justify-between gap-3 text-xs py-1 border-t" style={{ borderColor: COLOR.border, color: COLOR.ink }}>
-                    <span className="min-w-0">{r.a}</span><span className="text-right" style={{ color: COLOR.inkSoft }}>{r.b}</span>
+                  <div key={k} className="text-xs py-1 border-t" style={{ borderColor: COLOR.border, color: COLOR.ink }}>
+                    <div className="flex justify-between gap-3"><span className="min-w-0">{r.a}</span><span className="text-right" style={{ color: COLOR.inkSoft }}>{r.b}</span></div>
+                    {r.c && <div className="text-[11px]" style={{ color: COLOR.inkSoft }}>{r.c}</div>}
                   </div>
                 ))}
                 {c.rows.length > 50 && <div className="text-[11px] pt-1" style={{ color: COLOR.inkSoft }}>…dan {c.rows.length - 50} lainnya</div>}

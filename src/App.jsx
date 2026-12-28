@@ -2198,7 +2198,8 @@ setActivityActor({ email: userEmail, name: currentUser?.name || "", role: isHard
   isFinanceOrAdmin ? (
     <ManagerDashboard
       {...{ invoices, paymentsIn, pInvoices, expenses, customers, sos, batches, products, invoiceTotal, invoiceSisa, invoiceReturnedAmount, pInvoiceTotal,
-            findName, todayISO, fmtDate, fmtIDR, settledAmount, stockByProduct }}
+            findName, todayISO, fmtDate, fmtIDR, settledAmount, stockByProduct, pos, pReceipts, suppliers }}
+      onNavigate={setTab}
       COLOR={APP_COLOR}
     />
   ) : <AccessDenied />
