@@ -51,6 +51,7 @@ import NumberInput from "./components/NumberInput";
 import ActivityLogView from "./modules/ActivityLogModule";
 import { logActivity, logListChange, setActivityActor } from "./activityLog";
 import { todayISO, toLocalDateStr, startOfMonthISO, isThisMonth, fmtDate, daysUntil } from "./dateUtils";
+import { isSellable } from "./fefo";
 
 
 const THEME = {
@@ -1425,17 +1426,20 @@ function PharmaERP({ userEmail, onLogout }) {
     disposals: async (list) => { setDisposals(list); return auditedSave(KEYS.disposals, disposals, list); },
   };
 
+  const todayForStock = todayISO();
   const stockByProduct = useMemo(() => {
     const map = {};
-    for (const p of (products || [])) map[p.id] = { product: p, qty: 0, value: 0, batches: [] };
+    // qty = semua batch (inventori); sellable = hanya yang boleh dijual (bukan karantina, ED valid & belum lewat)
+    for (const p of (products || [])) map[p.id] = { product: p, qty: 0, sellable: 0, value: 0, batches: [] };
     for (const b of (batches || [])) {
       if (!map[b.productId]) continue;
       map[b.productId].qty += b.qty;
+      if (isSellable(b, todayForStock)) map[b.productId].sellable += b.qty;
       map[b.productId].value += b.qty * b.costPrice;
       map[b.productId].batches.push(b);
     }
     return map;
-  }, [products, batches]);
+  }, [products, batches, todayForStock]);
 
   const lowStock = useMemo(() => Object.values(stockByProduct).filter((s) => s.qty < (s.product.minStock || 0)), [stockByProduct]);
   

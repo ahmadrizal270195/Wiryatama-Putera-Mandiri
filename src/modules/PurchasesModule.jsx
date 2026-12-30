@@ -19,7 +19,7 @@ import { Eyebrow, Card, Badge, Button, Modal, Field, TextInput, Select, Responsi
 import { computeBill, normalizeDeductions, legacyDiscountFields, cleanDeductions, itemsSubtotal, sisaTagihan } from "../billing";
 import { ItemsTable, DeductionsEditor, BillSummary, AddedBadge } from "../components/OrderEditor";
 import SearchableSelect from "../components/SearchableSelect";
-import { checkExpiry } from "../fefo";
+import { checkExpiry, deductInto, restoreDeducted } from "../fefo";
 const withRowIds = (list) => (list || []).map((d, i) => ({ ...d, id: d.id && d.id !== "legacy" ? d.id : `ded-${Date.now().toString(36)}-${i}` }));
 
 // Helper Input Diskon Dwi-Mode (% / Rp)
@@ -1765,30 +1765,19 @@ function ReturPembelianTab({ products, suppliers, pos, pInvoices, pReturns, pRec
         return notify(`${p?.name}: melebihi sisa barang yang bisa diretur (${l.maxReturn})`, "danger");
       }
 
-      if (selectedInvoice.isDirect) {
-        const b = working.find((x) => x.id === l.batchId || (x.batchNo === l.batchNo && x.productId === l.productId));
-        if (b && b.qty > 0) {
-          b.qty = Math.max(0, b.qty - l.qtyReturn);
-        }
-      } else {
-        const prs = (pReceipts || []).filter((pr) => pr.poId === selectedInvoice.poId);
-        let remainingToDeduct = l.qtyReturn;
-
-        prs.forEach((pr) => {
-          (pr.items || []).forEach((rit) => {
-            if (rit.productId === l.productId && remainingToDeduct > 0) {
-              const b = working.find((x) => x.id === rit.batchId || (x.batchNo === rit.batchNo && x.productId === l.productId));
-              if (b && b.qty > 0) {
-                const take = Math.min(b.qty, remainingToDeduct);
-                b.qty -= take;
-                remainingToDeduct -= take;
-              }
-            }
-          });
-        });
+      // Stok dikurangi dari batch asal penerimaan, dan tidak boleh lebih dari stok batch yang masih ada
+      // (kalau sebagian sudah terjual, retur tidak bisa dicatat penuh).
+      const refs = selectedInvoice.isDirect
+        ? [{ batchId: l.batchId, batchNo: l.batchNo, productId: l.productId }]
+        : (pReceipts || []).filter((pr) => pr.poId === selectedInvoice.poId)
+            .flatMap((pr) => (pr.items || []).filter((rit) => rit.productId === l.productId).map((rit) => ({ batchId: rit.batchId, batchNo: rit.batchNo, productId: l.productId })));
+      const res = deductInto(working, refs, l.qtyReturn);
+      if (res.remaining > 0) {
+        const p = (products || []).find((x) => x.id === l.productId);
+        return notify(`${p?.name}: stok batch asal hanya tersisa ${l.qtyReturn - res.remaining} dari ${l.qtyReturn} yang mau diretur (sisanya sudah terjual/keluar). Retur ke supplier hanya bisa sebesar stok batch yang masih ada.`, "danger");
       }
 
-      returnItems.push({ productId: l.productId, qty: l.qtyReturn, unitPrice: l.unitPrice });
+      returnItems.push({ productId: l.productId, qty: l.qtyReturn, unitPrice: l.unitPrice, deductedBatches: res.deducted });
     }
 
     await saveBatches(working);
@@ -1804,9 +1793,13 @@ function ReturPembelianTab({ products, suppliers, pos, pInvoices, pReturns, pRec
   async function cancelReturn__raw(ret) {
     let working = (batches || []).map((b) => ({ ...b }));
 
+    // Retur baru mencatat batch yang dikurangi -> dikembalikan persis ke batch itu. Retur lama (tanpa catatan) pakai cara lama.
+    (ret.items || []).forEach((it) => restoreDeducted(working, it.deductedBatches));
+    const legacyItems = (ret.items || []).filter((it) => !(it.deductedBatches || []).length);
+
     const inv = (pInvoices || []).find((x) => x.id === ret.pInvoiceId);
     if (inv && inv.isDirect) {
-      (ret.items || []).forEach((it) => {
+      legacyItems.forEach((it) => {
         const itemInv = (inv.items || []).find((x) => x.productId === it.productId);
         if (itemInv) {
           const b = working.find((x) => x.id === itemInv.batchId || (x.batchNo === itemInv.batchNo && x.productId === it.productId));
@@ -1815,7 +1808,7 @@ function ReturPembelianTab({ products, suppliers, pos, pInvoices, pReturns, pRec
       });
     } else {
       const prs = (pReceipts || []).filter((pr) => pr.poId === ret.poId);
-      (ret.items || []).forEach((it) => {
+      legacyItems.forEach((it) => {
         let remainingToAdd = it.qty;
         prs.forEach((pr) => {
           (pr.items || []).forEach((rit) => {

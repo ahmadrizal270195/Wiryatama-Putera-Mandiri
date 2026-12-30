@@ -542,11 +542,12 @@ function SOTab({ products, customers, sos, deliveryNotes, invoices, saveSOs, sav
             <div className="max-h-36 overflow-y-auto flex flex-col gap-1 pr-1">
               {filteredProds.map((prod) => {
                 const s = stockByProduct[prod.id] || { qty: 0 };
+                const sellable = s.sellable ?? s.qty;
                 return (
                   <div key={prod.id} className="flex items-center justify-between p-2 rounded-lg bg-white border text-xs" style={{ borderColor: colorConfig?.border }}>
                     <div>
                       <span className="font-semibold" style={{ color: colorConfig?.ink }}>{prod.name}</span>
-                      <span className="ml-2 text-[11px] tabular-nums" style={{ color: colorConfig?.inkSoft }}>({prod.category}) · Stok: {s.qty} {prod.unit}</span><AddedBadge items={items} productId={prod.id} colorConfig={colorConfig} />
+                      <span className="ml-2 text-[11px] tabular-nums" style={{ color: colorConfig?.inkSoft }}>({prod.category}) · Stok: {sellable} {prod.unit}{s.qty > sellable ? ` (+${s.qty - sellable} tidak bisa dijual)` : ""}</span><AddedBadge items={items} productId={prod.id} colorConfig={colorConfig} />
                     </div>
                     <Button variant="ghost" onClick={() => addProductToSO(prod)} className="!py-0.5 !px-2 text-xs" colorConfig={colorConfig}><Plus size={12} /> Tambah</Button>
                   </div>
@@ -2042,9 +2043,10 @@ function FakturTab({ savePaymentsIn, canPay, products, customers, sos, deliveryN
               <div className="max-h-36 overflow-y-auto flex flex-col gap-1 pr-1">
                 {filteredProds.map((prod) => {
                   const s = stockByProduct[prod.id] || { qty: 0 };
+                const sellable = s.sellable ?? s.qty;
                   return (
                     <div key={prod.id} className="flex items-center justify-between p-2 rounded-lg bg-white border text-xs" style={{ borderColor: colorConfig?.border }}>
-                      <div><span className="font-semibold" style={{ color: colorConfig?.ink }}>{prod.name}</span><span className="ml-2 text-[11px] tabular-nums" style={{ color: colorConfig?.inkSoft }}>({prod.category}) · Stok: {s.qty} {prod.unit}</span><AddedBadge items={items} productId={prod.id} colorConfig={colorConfig} /></div>
+                      <div><span className="font-semibold" style={{ color: colorConfig?.ink }}>{prod.name}</span><span className="ml-2 text-[11px] tabular-nums" style={{ color: colorConfig?.inkSoft }}>({prod.category}) · Stok: {sellable} {prod.unit}{s.qty > sellable ? ` (+${s.qty - sellable} tidak bisa dijual)` : ""}</span><AddedBadge items={items} productId={prod.id} colorConfig={colorConfig} /></div>
                       <Button variant="ghost" onClick={() => addProductToDirect(prod)} className="!py-0.5 !px-2 text-xs" colorConfig={colorConfig}><Plus size={12} /> Tambah</Button>
                     </div>
                   );

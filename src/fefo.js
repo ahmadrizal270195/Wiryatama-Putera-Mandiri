@@ -130,3 +130,25 @@ export function checkExpiry(expiryDate, ref, minDays = MIN_RECEIVE_SHELF_DAYS) {
   if (days < minDays) return { level: "warn", message: `sisa masa simpan hanya ${days} hari (expiry ${expiryDate})`, days };
   return { level: "ok", days };
 }
+
+// ---------- Retur ke supplier: kurangi stok HANYA dari batch asal, dan jangan lebih dari stok yang ada ----------
+// refs = [{ batchId, batchNo, productId }] batch asal penerimaan; hasil: { deducted, remaining } (remaining > 0 = stok batch tidak cukup)
+export function deductInto(working, refs, qty) {
+  let remaining = Number(qty) || 0;
+  const deducted = [];
+  for (const r of refs) {
+    if (remaining <= 0) break;
+    const b = working.find((x) => x.id === r.batchId || (r.batchNo && x.batchNo === r.batchNo && x.productId === r.productId));
+    if (!b || !(b.qty > 0)) continue;
+    const take = Math.min(b.qty, remaining);
+    b.qty -= take;
+    deducted.push({ batchId: b.id, batchNo: b.batchNo, qty: take });
+    remaining -= take;
+  }
+  return { deducted, remaining };
+}
+
+// Batalkan retur supplier: kembalikan persis ke batch yang tadi dikurangi
+export function restoreDeducted(working, deducted) {
+  (deducted || []).forEach((d) => { const b = working.find((x) => x.id === d.batchId); if (b) b.qty += Number(d.qty) || 0; });
+}

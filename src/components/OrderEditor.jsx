@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Trash2, Plus, Search, AlertTriangle } from "lucide-react";
 import { DEDUCTION_KINDS, itemLineTotal } from "../billing";
+import NumberInput from "./NumberInput";
 
 const inputCls = "w-full rounded-md border px-2 py-1 text-xs outline-none focus:ring-1";
 const inStyle = (c, warn) => ({
@@ -11,16 +12,15 @@ const inStyle = (c, warn) => ({
 
 function NumInput({ value, onChange, onBlur, disabled, c, warn, className = "", placeholder }) {
   return (
-    <input
-      type="text"
-      inputMode="decimal"
+    <NumberInput
       value={value}
+      min={0}
       disabled={disabled}
       placeholder={placeholder}
       onChange={(e) => {
-        // Cuma terima angka (tanpa tombol panah naik-turun yang bikin angka panjang kepotong)
-        const raw = e.target.value.replace(/[^0-9.]/g, "");
-        onChange(raw === "" ? "" : /\.$/.test(raw) ? raw : Math.max(0, Number(raw) || 0)); // "2." dibiarkan supaya bisa ketik desimal
+        // Format 1.234.567,5 diurus NumberInput; ke luar tetap "" atau angka (tidak negatif)
+        const raw = e.target.value;
+        onChange(raw === "" ? "" : Math.max(0, Number(raw) || 0));
       }}
       onBlur={onBlur}
       className={`${inputCls} tabular-nums text-right disabled:opacity-60 ${className}`}
@@ -63,8 +63,10 @@ export function ItemsTable({
       if (it.qty === "" || Number(it.qty) <= 0) issues.push("qty kosong");
       if (it.unitPrice === "" || Number(it.unitPrice) <= 0) issues.push("harga 0");
       if (showStock) {
-        const s = stockByProduct?.[it.productId]?.qty ?? 0;
-        if (Number(it.qty) > s) issues.push(`stok cuma ${s}`);
+        const sv = stockByProduct?.[it.productId];
+        const s = sv ? (sv.sellable ?? sv.qty) : 0;
+        const blocked = sv ? sv.qty - s : 0;
+        if (Number(it.qty) > s) issues.push(`stok bisa dijual cuma ${s}${blocked > 0 ? ` (+${blocked} karantina/kedaluwarsa)` : ""}`);
       }
       if (withBatch) {
         if (!String(it.batchNo || "").trim()) issues.push("batch kosong");
@@ -128,14 +130,16 @@ export function ItemsTable({
             )}
             {shown.map(({ it, i, p, issues }) => {
               const warn = issues.length > 0;
-              const s = stockByProduct?.[it.productId]?.qty ?? 0;
+              const sv = stockByProduct?.[it.productId];
+              const s = sv ? (sv.sellable ?? sv.qty) : 0;
+              const blocked = sv ? sv.qty - s : 0;
               return (
                 <tr key={i} style={{ borderTop: `1px solid ${c?.border}`, background: warn ? c?.warnSoft : (i % 2 ? c?.bg : "transparent") }}>
                   <td className="px-2 py-1.5 tabular-nums" style={{ color: c?.inkSoft }}>{i + 1}</td>
                   <td className="px-2 py-1.5">
                     <div className="font-semibold leading-tight" style={{ color: c?.ink }}>{p?.name || "(produk dihapus)"}</div>
                     <div className="text-[10px]" style={{ color: warn ? c?.warn : c?.inkSoft }}>
-                      {showStock ? `Stok ${s} ${p?.unit || ""}` : p?.unit || ""}
+                      {showStock ? `Stok ${s} ${p?.unit || ""}${blocked > 0 ? ` (+${blocked} tidak bisa dijual)` : ""}` : p?.unit || ""}
                       {warn ? ` · ${issues.join(", ")}` : ""}
                     </div>
                   </td>
