@@ -21,6 +21,17 @@ const daysBetween = (a, b) => {
 };
 const uniq = (arr) => [...new Set(arr.filter(Boolean))];
 
+
+// Agar tabel lebar muat di kertas saat cetak: landscape, tanpa scroll/min-width, font kecil
+const PRINT_FIT_CSS = `
+  @media print {
+    @page { size: A4 landscape; margin: 8mm; }
+    .pl-fit { overflow: visible !important; border-radius: 0 !important; }
+    .pl-fit table { min-width: 0 !important; width: 100% !important; table-layout: auto; }
+    .pl-fit th, .pl-fit td { padding: 3px 4px !important; font-size: 9px !important; line-height: 1.25 !important; white-space: normal !important; word-break: break-word; }
+  }
+`;
+
 function downloadCSV(filename, headers, rows) {
   // Pemisah titik koma + BOM supaya rapi dibuka Excel versi Indonesia
   const esc = (v) => {
@@ -58,7 +69,8 @@ function PotonganView({ rows, start, end, companyName, COLOR, fmtDate, fmtIDR })
           </div>
         ))}
       </div>
-      <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: COLOR.border }}>
+      <div className="pl-fit overflow-x-auto rounded-xl border bg-white" style={{ borderColor: COLOR.border }}>
+        <style>{PRINT_FIT_CSS}</style>
         <table className="w-full min-w-[1100px]">
           <thead>
             <tr style={{ background: COLOR.primarySoft, color: COLOR.primary }}>
@@ -304,7 +316,8 @@ export default function PelunasanReport({
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: COLOR.border }}>
+      <div className="pl-fit overflow-x-auto rounded-xl border bg-white" style={{ borderColor: COLOR.border }}>
+        <style>{PRINT_FIT_CSS}</style>
         <table className="w-full min-w-[1000px]">
           <thead>
             <tr style={{ background: COLOR.primarySoft, color: COLOR.primary }}>
