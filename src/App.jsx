@@ -2518,6 +2518,11 @@ const REPORT_PRINT_STYLE = `
   @media print {
     .report-invoice-detail { display: table-row !important; }
     .report-toggle-btn { display: none !important; }
+    /* Tabel lebar harus muat di kertas: landscape, tanpa scroll/min-width, font kecil */
+    @page { size: A4 landscape; margin: 8mm; }
+    .printable-area .overflow-x-auto { overflow: visible !important; }
+    .printable-area table { min-width: 0 !important; width: 100% !important; }
+    .printable-area th, .printable-area td { padding: 3px 4px !important; font-size: 9px !important; line-height: 1.25 !important; white-space: normal !important; word-break: break-word; min-width: 0 !important; }
   }
 `;
 
