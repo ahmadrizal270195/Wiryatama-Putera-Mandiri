@@ -572,14 +572,7 @@ function computeInvoiceProfit(inv, { batches, deliveryNotes, returns, costOf, in
 const MAINTENANCE_MODE = true;
 
 function MaintenancePage() {
-  return (
-    <div className="min-h-screen flex items-center justify-center p-6 text-center" style={{ background: "#FFFFFF", color: "#6B7280", fontFamily: "ui-sans-serif, system-ui, sans-serif" }}>
-      <div>
-        <div className="text-base font-semibold" style={{ color: "#374151" }}>Sistem sedang dalam pemeliharaan</div>
-        <div className="text-sm mt-1">Silakan coba lagi nanti.</div>
-      </div>
-    </div>
-  );
+  return <div style={{ minHeight: "100vh", background: "#FFFFFF" }} />;
 }
 
 // ---------- MAIN APP ROUTER ----------
