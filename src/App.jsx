@@ -569,7 +569,7 @@ function computeInvoiceProfit(inv, { batches, deliveryNotes, returns, costOf, in
 // ---------- MODE PEMELIHARAAN ----------
 // true  = semua pengguna melihat halaman kosong "sedang pemeliharaan"; hanya email admin tetap (ADMIN_FINANCE_EMAILS) yang bisa masuk lewat /login.
 // false = sistem normal. Ubah, lalu build & deploy ulang. (Ini penghalang tampilan; aturan Firestore tetap menjadi pengaman data.)
-const MAINTENANCE_MODE = true;
+const MAINTENANCE_MODE = false;
 
 function MaintenancePage() {
   return (
