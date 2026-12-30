@@ -566,6 +566,22 @@ function computeInvoiceProfit(inv, { batches, deliveryNotes, returns, costOf, in
   };
 }
 
+// ---------- MODE PEMELIHARAAN ----------
+// true  = semua pengguna melihat halaman kosong "sedang pemeliharaan"; hanya email admin tetap (ADMIN_FINANCE_EMAILS) yang bisa masuk lewat /login.
+// false = sistem normal. Ubah, lalu build & deploy ulang. (Ini penghalang tampilan; aturan Firestore tetap menjadi pengaman data.)
+const MAINTENANCE_MODE = true;
+
+function MaintenancePage() {
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6 text-center" style={{ background: "#FFFFFF", color: "#6B7280", fontFamily: "ui-sans-serif, system-ui, sans-serif" }}>
+      <div>
+        <div className="text-base font-semibold" style={{ color: "#374151" }}>Sistem sedang dalam pemeliharaan</div>
+        <div className="text-sm mt-1">Silakan coba lagi nanti.</div>
+      </div>
+    </div>
+  );
+}
+
 // ---------- MAIN APP ROUTER ----------
 export default function App() {
   const [user, setUser] = useState(null);
@@ -585,6 +601,13 @@ export default function App() {
         <Loader2 className="animate-spin mr-2" size={18} /> Memeriksa status...
       </div>
     );
+  }
+
+  if (MAINTENANCE_MODE) {
+    const isAdminUser = !!user && ADMIN_FINANCE_EMAILS.includes((user.email || "").toLowerCase());
+    const onLoginPath = window.location.pathname.startsWith("/login");
+    // pengguna yang sudah login tapi bukan admin: selalu halaman pemeliharaan; yang belum login: hanya /login yang terbuka
+    if ((user && !isAdminUser) || (!user && !onLoginPath)) return <MaintenancePage />;
   }
 
   return (
