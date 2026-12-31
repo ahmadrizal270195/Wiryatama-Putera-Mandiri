@@ -569,7 +569,7 @@ function computeInvoiceProfit(inv, { batches, deliveryNotes, returns, costOf, in
 // ---------- MODE PEMELIHARAAN ----------
 // true  = SEMUA orang (termasuk admin) melihat halaman kosong "sedang pemeliharaan", di semua alamat.
 // false = sistem normal. Ubah, lalu build & deploy ulang. (Ini penghalang tampilan; aturan Firestore tetap menjadi pengaman data.)
-const MAINTENANCE_MODE = true;
+const MAINTENANCE_MODE = false;
 
 function MaintenancePage() {
   return <div style={{ minHeight: "100vh", background: "#FFFFFF" }} />;
